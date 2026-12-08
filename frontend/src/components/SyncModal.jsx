@@ -1,6 +1,8 @@
 import React, { useState } from 'react'
 import { Database, X, Loader2, CheckCircle2, AlertCircle } from 'lucide-react'
 
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
+
 const PRESET_DISTRICTS = [
   { code: '11680', name: '서울 강남구' },
   { code: '11440', name: '서울 마포구' },
@@ -22,24 +24,24 @@ export default function SyncModal({ onClose, onSynced }) {
     setLoading(true)
     setLogs([])
     try {
-      const r1 = await fetch(`/api/admin/sync/trades?sggCd=${sggCd}&dealYmd=${dealYmd}`, { method: 'POST' })
+      const r1 = await fetch(`${API_BASE}/api/admin/sync/trades?sggCd=${sggCd}&dealYmd=${dealYmd}`, { method: 'POST' })
       if (!r1.ok) throw new Error(await r1.text())
       const d1 = await r1.json()
       addLog(true, `매매 실거래가 적재: 신규 ${d1.inserted}건 / 스킵 ${d1.skipped}건`)
 
-      const r2 = await fetch(`/api/admin/sync/rents?sggCd=${sggCd}&dealYmd=${dealYmd}`, { method: 'POST' })
+      const r2 = await fetch(`${API_BASE}/api/admin/sync/rents?sggCd=${sggCd}&dealYmd=${dealYmd}`, { method: 'POST' })
       if (r2.ok) {
         const d2 = await r2.json()
         addLog(true, `전월세 실거래가 적재: 신규 ${d2.inserted}건 / 스킵 ${d2.skipped}건`)
       }
 
-      const r3 = await fetch(`/api/admin/sync/geocode?limit=50`, { method: 'POST' })
+      const r3 = await fetch(`${API_BASE}/api/admin/sync/geocode?limit=50`, { method: 'POST' })
       if (r3.ok) {
         const d3 = await r3.json()
         addLog(true, `좌표 변환: ${d3.message} (${d3.inserted}건)`)
       }
 
-      const r4 = await fetch(`/api/admin/sync/scores`, { method: 'POST' })
+      const r4 = await fetch(`${API_BASE}/api/admin/sync/scores`, { method: 'POST' })
       if (r4.ok) {
         const d4 = await r4.json()
         addLog(true, `5대 스코어 재계산 완료 (${d4.updatedRows}개 단지·평형)`)

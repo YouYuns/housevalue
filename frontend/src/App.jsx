@@ -14,6 +14,8 @@ import {
 import MapView from './components/MapView'
 import SyncModal from './components/SyncModal'
 
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
+
 function formatMoney(manwon) {
   if (manwon == null) return '-'
   const eok = Math.floor(manwon / 10000)
@@ -51,7 +53,7 @@ export default function App() {
     setLoading(true)
     setError(null)
     try {
-      const res = await fetch('/api/simulate', {
+      const res = await fetch(`${API_BASE}/api/simulate`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
