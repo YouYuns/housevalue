@@ -1,0 +1,13 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+.custom-price-pin {
+  background: transparent;
+  border: none;
+}
+
+.leaflet-container {
+  background: #0f172a;
+  font-family: inherit;
+}

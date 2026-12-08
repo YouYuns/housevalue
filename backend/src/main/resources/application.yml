@@ -1,0 +1,37 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: housevalue
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://aws-0-ap-northeast-2.pooler.supabase.com:5432/postgres?sslmode=require}
+    username: ${DB_USERNAME:postgres.ynogdliofawcpeoyhgiu}
+    password: ${DB_PASSWORD:}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 5
+  jpa:
+    hibernate:
+      ddl-auto: none
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+
+housevalue:
+  public-api:
+    service-key: ${PUBLIC_API_SERVICE_KEY:}
+    endpoints:
+      apt-trade: https://apis.data.go.kr/1613000/RTMSDataSvcAptTradeDev/getRTMSDataSvcAptTradeDev
+      apt-rent: https://apis.data.go.kr/1613000/RTMSDataSvcAptRent/getRTMSDataSvcAptRent
+      apt-list: https://apis.data.go.kr/1613000/AptListService4/getSigunguAptList4
+      apt-basis: https://apis.data.go.kr/1613000/AptBasisInfoServiceV5/getAphusBassInfoV5
+      apt-detail: https://apis.data.go.kr/1613000/AptBasisInfoServiceV5/getAphusDtlInfoV5
+      building-recap: https://apis.data.go.kr/1613000/BldRgstHubService/getBrRecapTitleInfo
+      building-title: https://apis.data.go.kr/1613000/BldRgstHubService/getBrTitleInfo
+  kakao:
+    rest-api-key: ${KAKAO_REST_API_KEY:}
+  gemini:
+    api-key: ${GEMINI_API_KEY:}
+    model: gemini-2.5-flash

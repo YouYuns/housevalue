@@ -1,0 +1,49 @@
+package com.housevalue.config;
+
+import lombok.Getter;
+import lombok.Setter;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.stereotype.Component;
+
+@Getter
+@Setter
+@Component
+@ConfigurationProperties(prefix = "housevalue")
+public class HouseValueProperties {
+
+    private PublicApi publicApi = new PublicApi();
+    private Kakao kakao = new Kakao();
+    private Gemini gemini = new Gemini();
+
+    @Getter
+    @Setter
+    public static class PublicApi {
+        private String serviceKey = "";
+        private Endpoints endpoints = new Endpoints();
+    }
+
+    @Getter
+    @Setter
+    public static class Endpoints {
+        private String aptTrade;
+        private String aptRent;
+        private String aptList;
+        private String aptBasis;
+        private String aptDetail;
+        private String buildingRecap;
+        private String buildingTitle;
+    }
+
+    @Getter
+    @Setter
+    public static class Kakao {
+        private String restApiKey = "";
+    }
+
+    @Getter
+    @Setter
+    public static class Gemini {
+        private String apiKey = "";
+        private String model = "gemini-2.5-flash";
+    }
+}

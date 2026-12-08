@@ -1,0 +1,349 @@
+package com.housevalue.service;
+
+import com.housevalue.config.HouseValueProperties;
+import com.housevalue.domain.AptComplex;
+import com.housevalue.domain.AptRentHistory;
+import com.housevalue.domain.AptTradeHistory;
+import com.housevalue.repository.AptAreaScoreRepository;
+import com.housevalue.repository.AptComplexRepository;
+import com.housevalue.repository.AptRentHistoryRepository;
+import com.housevalue.repository.AptTradeHistoryRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpHeaders;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.util.UriComponentsBuilder;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.NodeList;
+import org.xml.sax.InputSource;
+
+import javax.xml.parsers.DocumentBuilderFactory;
+import java.io.StringReader;
+import java.math.BigDecimal;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.LocalDate;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class PublicApiSyncService {
+
+    private final RestClient restClient;
+    private final HouseValueProperties props;
+    private final AptComplexRepository complexRepository;
+    private final AptTradeHistoryRepository tradeRepository;
+    private final AptRentHistoryRepository rentRepository;
+    private final AptAreaScoreRepository scoreRepository;
+
+    @Transactional
+    public SyncResult syncAptTrades(String sggCd, String dealYmd) {
+        String serviceKey = props.getPublicApi().getServiceKey();
+        if (serviceKey == null || serviceKey.isBlank()) {
+            throw new IllegalStateException("PUBLIC_API_SERVICE_KEY 환경변수가 설정되지 않았습니다.");
+        }
+
+        URI uri = UriComponentsBuilder.fromUriString(props.getPublicApi().getEndpoints().getAptTrade())
+                .queryParam("serviceKey", serviceKey)
+                .queryParam("LAWD_CD", sggCd)
+                .queryParam("DEAL_YMD", dealYmd)
+                .queryParam("pageNo", 1)
+                .queryParam("numOfRows", 1000)
+                .build(true)
+                .toUri();
+
+        String xml = restClient.get().uri(uri).retrieve().body(String.class);
+        if (xml == null || xml.isBlank()) {
+            return new SyncResult(0, 0, "응답이 비어 있습니다.");
+        }
+
+        int inserted = 0;
+        int skipped = 0;
+
+        try {
+            Document doc = parseXml(xml);
+            NodeList items = doc.getElementsByTagName("item");
+
+            for (int i = 0; i < items.getLength(); i++) {
+                Element el = (Element) items.item(i);
+
+                String cdealType = text(el, "cdealType");
+                boolean isCanceled = !cdealType.isBlank();
+
+                String aptSeq = text(el, "aptSeq");
+                String aptNm = text(el, "aptNm");
+                String umdNm = text(el, "umdNm");
+                String jibun = text(el, "jibun");
+                String roadNm = text(el, "roadNm");
+                String roadBonbun = text(el, "roadNmBonbun").replaceFirst("^0+", "");
+                String roadBubun = text(el, "roadNmBubun").replaceFirst("^0+", "");
+                String roadAddr = roadNm.isBlank() ? null
+                        : (roadBubun.isBlank() ? roadNm + " " + roadBonbun : roadNm + " " + roadBonbun + "-" + roadBubun);
+
+                if (aptSeq.isBlank()) {
+                    aptSeq = sggCd + "-" + umdNm + "-" + aptNm;
+                }
+
+                final String finalAptSeq = aptSeq;
+                final Short buildYear = parseShort(text(el, "buildYear"));
+
+                AptComplex complex = complexRepository.findByAptSeq(finalAptSeq)
+                        .orElseGet(() -> complexRepository.save(AptComplex.builder()
+                                .aptSeq(finalAptSeq)
+                                .aptName(aptNm)
+                                .sggCd(sggCd)
+                                .umdNm(umdNm)
+                                .jibun(jibun)
+                                .roadAddress(roadAddr)
+                                .buildYear(buildYear)
+                                .build()));
+
+                String dealAmountStr = text(el, "dealAmount").replace(",", "").trim();
+                String excluUseArStr = text(el, "excluUseAr").trim();
+                String dealYear = text(el, "dealYear").trim();
+                String dealMonth = text(el, "dealMonth").trim();
+                String dealDay = text(el, "dealDay").trim();
+                String floorStr = text(el, "floor").trim();
+                String dealingGbn = text(el, "dealingGbn").trim();
+
+                if (dealAmountStr.isBlank() || excluUseArStr.isBlank() || dealYear.isBlank()) {
+                    skipped++;
+                    continue;
+                }
+
+                long dealAmount = Long.parseLong(dealAmountStr);
+                BigDecimal excluUseAr = new BigDecimal(excluUseArStr);
+                short areaType = toAreaBucket(excluUseAr.doubleValue());
+                LocalDate dealDate = LocalDate.of(
+                        Integer.parseInt(dealYear),
+                        Integer.parseInt(dealMonth),
+                        Integer.parseInt(dealDay)
+                );
+                Short floor = parseShort(floorStr);
+
+                String rawHash = sha256(String.join("|",
+                        "TRADE", finalAptSeq, excluUseArStr, dealAmountStr, dealDate.toString(), floorStr, dealingGbn));
+
+                if (tradeRepository.existsByRawHash(rawHash)) {
+                    skipped++;
+                    continue;
+                }
+
+                tradeRepository.save(AptTradeHistory.builder()
+                        .complexId(complex.getId())
+                        .excluUseAr(excluUseAr)
+                        .areaType(areaType)
+                        .dealAmount(dealAmount)
+                        .dealDate(dealDate)
+                        .floor(floor)
+                        .dealingGbn(dealingGbn)
+                        .isCanceled(isCanceled)
+                        .rawHash(rawHash)
+                        .build());
+                inserted++;
+            }
+        } catch (Exception e) {
+            log.error("Failed to sync apt trades for sggCd={}, dealYmd={}", sggCd, dealYmd, e);
+            throw new RuntimeException("매매 실거래가 XML 파싱 실패: " + e.getMessage(), e);
+        }
+
+        return new SyncResult(inserted, skipped, "매매 실거래가 적재 완료");
+    }
+
+    @Transactional
+    public SyncResult syncAptRents(String sggCd, String dealYmd) {
+        String serviceKey = props.getPublicApi().getServiceKey();
+        if (serviceKey == null || serviceKey.isBlank()) {
+            throw new IllegalStateException("PUBLIC_API_SERVICE_KEY 환경변수가 설정되지 않았습니다.");
+        }
+
+        URI uri = UriComponentsBuilder.fromUriString(props.getPublicApi().getEndpoints().getAptRent())
+                .queryParam("serviceKey", serviceKey)
+                .queryParam("LAWD_CD", sggCd)
+                .queryParam("DEAL_YMD", dealYmd)
+                .queryParam("pageNo", 1)
+                .queryParam("numOfRows", 1000)
+                .build(true)
+                .toUri();
+
+        String xml = restClient.get().uri(uri).retrieve().body(String.class);
+        if (xml == null || xml.isBlank()) {
+            return new SyncResult(0, 0, "응답이 비어 있습니다.");
+        }
+
+        int inserted = 0;
+        int skipped = 0;
+
+        try {
+            Document doc = parseXml(xml);
+            NodeList items = doc.getElementsByTagName("item");
+
+            for (int i = 0; i < items.getLength(); i++) {
+                Element el = (Element) items.item(i);
+                String aptNm = text(el, "aptNm");
+                String umdNm = text(el, "umdNm");
+
+                AptComplex complex = complexRepository
+                        .findFirstBySggCdAndUmdNmAndAptName(sggCd, umdNm, aptNm)
+                        .orElse(null);
+                if (complex == null) {
+                    skipped++;
+                    continue;
+                }
+
+                String depositStr = text(el, "deposit").replace(",", "").trim();
+                String monthlyStr = text(el, "monthlyRent").replace(",", "").trim();
+                String excluUseArStr = text(el, "excluUseAr").trim();
+                String dealYear = text(el, "dealYear").trim();
+                String dealMonth = text(el, "dealMonth").trim();
+                String dealDay = text(el, "dealDay").trim();
+                String floorStr = text(el, "floor").trim();
+
+                if (depositStr.isBlank() || excluUseArStr.isBlank() || dealYear.isBlank()) {
+                    skipped++;
+                    continue;
+                }
+
+                long deposit = Long.parseLong(depositStr);
+                int monthlyRent = monthlyStr.isBlank() ? 0 : Integer.parseInt(monthlyStr);
+                BigDecimal excluUseAr = new BigDecimal(excluUseArStr);
+                short areaType = toAreaBucket(excluUseAr.doubleValue());
+                LocalDate dealDate = LocalDate.of(
+                        Integer.parseInt(dealYear),
+                        Integer.parseInt(dealMonth),
+                        Integer.parseInt(dealDay)
+                );
+
+                String rawHash = sha256(String.join("|",
+                        "RENT", complex.getId().toString(), excluUseArStr, depositStr, String.valueOf(monthlyRent), dealDate.toString(), floorStr));
+
+                if (rentRepository.existsByRawHash(rawHash)) {
+                    skipped++;
+                    continue;
+                }
+
+                rentRepository.save(AptRentHistory.builder()
+                        .complexId(complex.getId())
+                        .excluUseAr(excluUseAr)
+                        .areaType(areaType)
+                        .deposit(deposit)
+                        .monthlyRent(monthlyRent)
+                        .dealDate(dealDate)
+                        .floor(parseShort(floorStr))
+                        .rawHash(rawHash)
+                        .build());
+                inserted++;
+            }
+        } catch (Exception e) {
+            log.error("Failed to sync apt rents for sggCd={}, dealYmd={}", sggCd, dealYmd, e);
+            throw new RuntimeException("전월세 실거래가 XML 파싱 실패: " + e.getMessage(), e);
+        }
+
+        return new SyncResult(inserted, skipped, "전월세 실거래가 적재 완료");
+    }
+
+    @Transactional
+    @SuppressWarnings("unchecked")
+    public SyncResult geocodeMissingComplexes(int limit) {
+        String kakaoKey = props.getKakao().getRestApiKey();
+        if (kakaoKey == null || kakaoKey.isBlank()) {
+            return new SyncResult(0, 0, "KAKAO_REST_API_KEY가 설정되지 않아 좌표 변환을 건너뜁니다.");
+        }
+
+        List<Long> ids = complexRepository.findIdsWithoutLocation(limit);
+        int updated = 0;
+        int skipped = 0;
+
+        for (Long id : ids) {
+            AptComplex c = complexRepository.findById(id).orElse(null);
+            if (c == null) continue;
+
+            String query = (c.getRoadAddress() != null && !c.getRoadAddress().isBlank())
+                    ? c.getRoadAddress()
+                    : (c.getUmdNm() + " " + (c.getJibun() != null ? c.getJibun() : c.getAptName()));
+
+            try {
+                URI uri = UriComponentsBuilder.fromUriString("https://dapi.kakao.com/v2/local/search/address.json")
+                        .queryParam("query", query)
+                        .build()
+                        .encode()
+                        .toUri();
+
+                Map<String, Object> res = restClient.get()
+                        .uri(uri)
+                        .header(HttpHeaders.AUTHORIZATION, "KakaoAK " + kakaoKey)
+                        .retrieve()
+                        .body(Map.class);
+
+                if (res != null && res.get("documents") instanceof List<?> docs && !docs.isEmpty()) {
+                    Map<String, Object> first = (Map<String, Object>) docs.get(0);
+                    double lng = Double.parseDouble(String.valueOf(first.get("x")));
+                    double lat = Double.parseDouble(String.valueOf(first.get("y")));
+                    complexRepository.updateLocation(c.getId(), lng, lat);
+                    updated++;
+                } else {
+                    skipped++;
+                }
+            } catch (Exception e) {
+                log.warn("Geocode failed for complex id={}, query={}: {}", c.getId(), query, e.getMessage());
+                skipped++;
+            }
+        }
+        return new SyncResult(updated, skipped, "카카오 좌표 변환 완료");
+    }
+
+    @Transactional
+    public int recalculateScores() {
+        return scoreRepository.recalculateAllAreaScores();
+    }
+
+    private Document parseXml(String xml) throws Exception {
+        DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+        factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+        return factory.newDocumentBuilder().parse(new InputSource(new StringReader(xml)));
+    }
+
+    private String text(Element parent, String tag) {
+        NodeList nl = parent.getElementsByTagName(tag);
+        if (nl.getLength() == 0 || nl.item(0) == null) return "";
+        String val = nl.item(0).getTextContent();
+        return val == null ? "" : val.trim();
+    }
+
+    private Short parseShort(String s) {
+        if (s == null || s.isBlank()) return null;
+        try {
+            return Short.parseShort(s.trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private short toAreaBucket(double excluUseAr) {
+        if (excluUseAr < 50) return 45;
+        if (excluUseAr < 68) return 59;
+        if (excluUseAr < 79) return 74;
+        if (excluUseAr < 95) return 84;
+        if (excluUseAr < 110) return 101;
+        return 114;
+    }
+
+    private String sha256(String input) {
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            byte[] hash = md.digest(input.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hash);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    public record SyncResult(int inserted, int skipped, String message) {}
+}
