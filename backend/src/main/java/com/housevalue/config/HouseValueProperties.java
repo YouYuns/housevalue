@@ -13,6 +13,7 @@ public class HouseValueProperties {
 
     private PublicApi publicApi = new PublicApi();
     private Kakao kakao = new Kakao();
+    private Auth auth = new Auth();
     private Gemini gemini = new Gemini();
 
     @Getter
@@ -38,6 +39,13 @@ public class HouseValueProperties {
     @Setter
     public static class Kakao {
         private String restApiKey = "";
+        private String clientSecret = "";
+    }
+
+    @Getter
+    @Setter
+    public static class Auth {
+        private String jwtSecret = "zippin-default-jwt-secret-change-in-production-2026";
     }
 
     @Getter

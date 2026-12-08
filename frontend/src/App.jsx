@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react'
+import React, { useEffect, useState, useCallback, useRef } from 'react'
 import {
   Send,
   Sparkles,
@@ -10,12 +10,15 @@ import {
   Car,
   RotateCcw,
   Home,
+  LogOut,
+  CheckCircle2,
 } from 'lucide-react'
 import MapView from './components/MapView'
 import SyncModal from './components/SyncModal'
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
 const STORAGE_KEY = 'housevalue_saved_profile_v1'
+const AUTH_TOKEN_KEY = 'zippin_auth_token_v1'
 
 const DEFAULT_FORM = {
   cashManwon: 12000,
@@ -82,12 +85,144 @@ export default function App() {
   const [selectedId, setSelectedId] = useState(null)
   const [showSync, setShowSync] = useState(false)
   const [error, setError] = useState(null)
+  const [user, setUser] = useState(null)
+  const [authLoading, setAuthLoading] = useState(false)
+  const [saveStatus, setSaveStatus] = useState('idle') // 'idle' | 'saving' | 'saved'
+  const skipNextSaveRef = useRef(false)
 
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(form))
     } catch {}
   }, [form])
+
+  const syncProfileToServer = useCallback(async (profileToSave, summaryText) => {
+    const token = localStorage.getItem(AUTH_TOKEN_KEY)
+    if (!token) return
+    setSaveStatus('saving')
+    try {
+      const res = await fetch(`${API_BASE}/api/auth/profile`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ profile: profileToSave, lastChatSummary: summaryText }),
+      })
+      if (res.ok) {
+        setSaveStatus('saved')
+      } else {
+        setSaveStatus('idle')
+      }
+    } catch {
+      setSaveStatus('idle')
+    }
+  }, [])
+
+  // 카카오 OAuth 콜백 처리 및 기존 로그인 세션 복원
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const code = params.get('code')
+
+    async function initAuth() {
+      if (code && window.location.pathname.includes('/auth/kakao/callback')) {
+        setAuthLoading(true)
+        try {
+          const redirectUri = `${window.location.origin}/auth/kakao/callback`
+          const res = await fetch(`${API_BASE}/api/auth/kakao/callback`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ code, redirectUri }),
+          })
+          const data = await res.json()
+          window.history.replaceState({}, '', '/')
+          if (!res.ok) throw new Error(data.error || '카카오 로그인에 실패했습니다.')
+
+          localStorage.setItem(AUTH_TOKEN_KEY, data.token)
+          setUser(data.user)
+          if (data.user?.profile) {
+            skipNextSaveRef.current = true
+            setForm((prev) => ({ ...prev, ...data.user.profile }))
+            setAssistantMsg(
+              `${data.user.nickname}님 반가워요! 저장해 둔 내 조건을 자동으로 불러왔어요.`
+            )
+            setSaveStatus('saved')
+          } else {
+            await syncProfileToServer(form, assistantMsg)
+            setAssistantMsg(
+              `${data.user.nickname}님 환영해요! 지금 입력된 조건을 계정에 저장해 두었어요.`
+            )
+          }
+        } catch (e) {
+          setError(e.message)
+          window.history.replaceState({}, '', '/')
+        } finally {
+          setAuthLoading(false)
+        }
+        return
+      }
+
+      const token = localStorage.getItem(AUTH_TOKEN_KEY)
+      if (!token) return
+      try {
+        const res = await fetch(`${API_BASE}/api/auth/me`, {
+          headers: { Authorization: `Bearer ${token}` },
+        })
+        if (!res.ok) {
+          localStorage.removeItem(AUTH_TOKEN_KEY)
+          return
+        }
+        const data = await res.json()
+        setUser(data.user)
+        if (data.user?.profile) {
+          skipNextSaveRef.current = true
+          setForm((prev) => ({ ...prev, ...data.user.profile }))
+          setSaveStatus('saved')
+        }
+      } catch {}
+    }
+
+    initAuth()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // 로그인 상태에서 조건이 변경되면 자동으로 DB에 저장
+  useEffect(() => {
+    if (!user) return
+    if (skipNextSaveRef.current) {
+      skipNextSaveRef.current = false
+      return
+    }
+    const timer = setTimeout(() => {
+      syncProfileToServer(form, assistantMsg)
+    }, 800)
+    return () => clearTimeout(timer)
+  }, [form, user, assistantMsg, syncProfileToServer])
+
+  const handleKakaoLogin = async () => {
+    setAuthLoading(true)
+    setError(null)
+    try {
+      const res = await fetch(`${API_BASE}/api/auth/kakao/config`)
+      const data = await res.json()
+      if (!data.configured || !data.clientId) {
+        throw new Error('서버에 KAKAO_REST_API_KEY가 아직 설정되지 않았습니다.')
+      }
+      const redirectUri = `${window.location.origin}/auth/kakao/callback`
+      window.location.href =
+        `https://kauth.kakao.com/oauth/authorize?client_id=${encodeURIComponent(data.clientId)}` +
+        `&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code`
+    } catch (e) {
+      setError(e.message)
+      setAuthLoading(false)
+    }
+  }
+
+  const handleLogout = () => {
+    localStorage.removeItem(AUTH_TOKEN_KEY)
+    setUser(null)
+    setSaveStatus('idle')
+  }
 
   const runSimulation = useCallback(async (payload) => {
     setLoading(true)
@@ -169,6 +304,51 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2">
+            {user ? (
+              <div className="flex items-center gap-1.5 pl-1.5 pr-2 py-1 rounded-xl bg-slate-50 border border-slate-200">
+                {user.profileImageUrl ? (
+                  <img
+                    src={user.profileImageUrl}
+                    alt={user.nickname}
+                    className="w-6 h-6 rounded-full object-cover"
+                  />
+                ) : (
+                  <div className="w-6 h-6 rounded-full bg-[#FEE500] text-[#191919] text-[11px] font-black flex items-center justify-center">
+                    {user.nickname?.slice(0, 1)}
+                  </div>
+                )}
+                <span className="text-xs font-bold text-slate-800 max-w-[80px] truncate">
+                  {user.nickname}
+                </span>
+                {saveStatus === 'saved' && (
+                  <span
+                    title="내 조건이 계정에 자동 저장됨"
+                    className="hidden sm:inline-flex items-center gap-0.5 text-[10px] font-semibold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded-md"
+                  >
+                    <CheckCircle2 className="w-3 h-3" />
+                    저장됨
+                  </span>
+                )}
+                <button
+                  onClick={handleLogout}
+                  title="로그아웃"
+                  className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={handleKakaoLogin}
+                disabled={authLoading}
+                className="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-[#FEE500] hover:bg-[#F5DC00] disabled:opacity-60 text-[#191919] flex items-center gap-1.5 shadow-sm transition"
+              >
+                <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M12 3C6.48 3 2 6.58 2 11c0 2.83 1.87 5.32 4.68 6.72-.2.74-.73 2.68-.84 3.1-.13.52.19.51.4.37.17-.11 2.62-1.78 3.68-2.5.68.1 1.37.15 2.08.15 5.52 0 10-3.58 10-8s-4.48-8-10-8z" />
+                </svg>
+                <span>{authLoading ? '로그인 중...' : '카카오 로그인'}</span>
+              </button>
+            )}
             <button
               onClick={() => setShowAdvanced((v) => !v)}
               className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 border transition ${
