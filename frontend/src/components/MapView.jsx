@@ -23,7 +23,7 @@ export default function MapView({ complexes, selectedId, onSelect }) {
     })
 
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap contributors',
+      attribution: '&copy; OpenStreetMap',
       maxZoom: 19,
     }).addTo(map)
 
@@ -47,25 +47,28 @@ export default function MapView({ complexes, selectedId, onSelect }) {
     const bounds = []
     valid.forEach((c) => {
       const isSelected = c.complexId === selectedId
-      const badgeColor =
-        c.rank <= 3
-          ? 'bg-emerald-500 text-slate-950 border-emerald-200'
-          : 'bg-sky-500 text-slate-950 border-sky-200'
+      const isTop3 = c.rank <= 3
+
+      const styleClass = isSelected
+        ? 'bg-blue-600 text-white border-blue-700 ring-4 ring-blue-500/30 scale-110'
+        : isTop3
+          ? 'bg-white text-slate-900 border-blue-500 hover:bg-blue-50'
+          : 'bg-white text-slate-800 border-slate-300 hover:bg-slate-50'
+
+      const badgeClass = isSelected
+        ? 'bg-white text-blue-600'
+        : isTop3
+          ? 'bg-blue-600 text-white'
+          : 'bg-slate-200 text-slate-700'
 
       const icon = L.divIcon({
         className: 'custom-price-pin',
         html: `
-          <div style="transform: translate(-50%, -100%);" class="whitespace-nowrap cursor-pointer transition-all ${
-            isSelected ? 'scale-110 z-50' : 'hover:scale-105'
-          }">
-            <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full shadow-lg border-2 text-xs font-bold ${
-              isSelected
-                ? 'bg-amber-400 text-slate-950 border-white ring-4 ring-amber-400/40'
-                : badgeColor
-            }">
-              <span class="px-1.5 py-0.5 rounded-full bg-slate-950/20 text-[10px]">#${c.rank}</span>
+          <div style="transform: translate(-50%, -100%);" class="whitespace-nowrap cursor-pointer transition-all">
+            <div class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full shadow-md border-2 text-xs font-bold ${styleClass}">
+              <span class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${badgeClass}">${c.rank}위</span>
               <span>${c.aptName}</span>
-              <span class="opacity-90">${formatEok(c.projectedPriceManwon || c.recentAvgPriceManwon)}</span>
+              <span class="${isSelected ? 'text-blue-100' : 'text-blue-600'} font-extrabold">${formatEok(c.projectedPriceManwon || c.recentAvgPriceManwon)}</span>
             </div>
           </div>
         `,
@@ -94,5 +97,5 @@ export default function MapView({ complexes, selectedId, onSelect }) {
     }
   }, [selectedId, complexes])
 
-  return <div ref={containerRef} className="w-full h-full rounded-xl overflow-hidden" />
+  return <div ref={containerRef} className="w-full h-full rounded-2xl overflow-hidden" />
 }

@@ -2,12 +2,16 @@
 @tailwind components;
 @tailwind utilities;
 
+body {
+  font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+}
+
 .custom-price-pin {
   background: transparent;
   border: none;
 }
 
 .leaflet-container {
-  background: #0f172a;
+  background: #e9eef5;
   font-family: inherit;
 }
