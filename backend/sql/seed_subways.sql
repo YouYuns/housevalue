@@ -1103,17 +1103,26 @@ INSERT INTO poi_place (category, name, sub_info, location) VALUES
 ('SUBWAY', '태화강역', '동해선', ST_SetSRID(ST_MakePoint(129.353269, 35.538669), 4326));
 
 -- 모든 아파트 단지의 가장 가까운 지하철역 & 거리(m) 자동 갱신
+WITH nearest AS (
+    SELECT
+        c.id,
+        sub.name,
+        ROUND(sub.dist_m)::INT AS dist_m
+    FROM apt_complex c
+    CROSS JOIN LATERAL (
+        SELECT
+            p.name,
+            ST_Distance(c.location::geography, p.location::geography) AS dist_m
+        FROM poi_place p
+        WHERE p.category = 'SUBWAY'
+        ORDER BY c.location <-> p.location
+        LIMIT 1
+    ) sub
+    WHERE c.location IS NOT NULL
+)
 UPDATE apt_complex c
 SET
-    nearest_subway_name = sub.name,
-    nearest_subway_dist_m = ROUND(sub.dist_m)::INT
-FROM LATERAL (
-    SELECT
-        p.name,
-        ST_Distance(c.location::geography, p.location::geography) AS dist_m
-    FROM poi_place p
-    WHERE p.category = 'SUBWAY'
-    ORDER BY c.location <-> p.location
-    LIMIT 1
-) sub
-WHERE c.location IS NOT NULL;
+    nearest_subway_name = n.name,
+    nearest_subway_dist_m = n.dist_m
+FROM nearest n
+WHERE c.id = n.id;
