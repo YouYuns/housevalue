@@ -37,28 +37,55 @@ function formatEok(manwon) {
   return rest > 0 ? `${eok}.${rest}억` : `${eok}억`
 }
 
-function buildPinHtml(c, isSelected, isTop3) {
-  const styleClass = isSelected
-    ? 'bg-blue-600 text-white border-blue-700 ring-4 ring-blue-500/30 scale-110'
-    : isTop3
-      ? 'bg-white text-slate-900 border-blue-500 hover:bg-blue-50'
-      : 'bg-white text-slate-800 border-slate-300 hover:bg-slate-50'
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+}
 
-  const badgeClass = isSelected
-    ? 'bg-white text-blue-600'
+/**
+ * 호갱노노 · 네이버부동산 스타일 2단 콤팩트 가격 핀
+ * - 위: 순위 + 단지명 (말줄임)
+ * - 아래: 굵은 가격 + 하단 말풍선 꼬리
+ */
+function buildPinHtml(c, isSelected, isTop3) {
+  const name = escapeHtml(c.aptName)
+  const priceText = formatEok(c.projectedPriceManwon || c.recentAvgPriceManwon)
+
+  const headerBg = isSelected
+    ? 'bg-blue-700 text-white'
     : isTop3
       ? 'bg-blue-600 text-white'
-      : 'bg-slate-200 text-slate-700'
+      : 'bg-slate-700 text-white'
 
-  const priceText = formatEok(c.projectedPriceManwon || c.recentAvgPriceManwon)
-  const priceClass = isSelected ? 'text-blue-100' : 'text-blue-600'
+  const bodyBg = isSelected
+    ? 'bg-blue-600 text-white'
+    : 'bg-white text-slate-900'
+
+  const borderColor = isSelected
+    ? 'border-blue-700 ring-4 ring-blue-500/30 scale-110'
+    : isTop3
+      ? 'border-blue-600 hover:scale-105'
+      : 'border-slate-400 hover:scale-105'
+
+  const tailColor = isSelected ? '#2563eb' : '#ffffff'
+  const tailBorderColor = isSelected ? '#1d4ed8' : isTop3 ? '#2563eb' : '#94a3b8'
 
   return `
-    <div class="whitespace-nowrap cursor-pointer transition-transform duration-150 select-none">
-      <div class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full shadow-md border-2 text-xs font-bold ${styleClass}">
-        <span class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${badgeClass}">${c.rank}위</span>
-        <span>${c.aptName}</span>
-        <span class="${priceClass} font-extrabold">${priceText}</span>
+    <div class="group cursor-pointer select-none transition-transform duration-150 flex flex-col items-center">
+      <div class="rounded-lg overflow-hidden shadow-lg border-[1.5px] ${borderColor} transition-transform">
+        <div class="px-2 py-0.5 text-[10px] font-bold flex items-center gap-1 leading-tight ${headerBg}">
+          <span class="opacity-90">${c.rank}위</span>
+          <span class="max-w-[84px] truncate">${name}</span>
+        </div>
+        <div class="px-2 py-0.5 text-center text-[12px] font-black tracking-tight leading-snug ${bodyBg}">
+          ${priceText}
+        </div>
+      </div>
+      <div style="width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:6px solid ${tailBorderColor};margin-top:-1px;position:relative;">
+        <div style="width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid ${tailColor};position:absolute;top:-7px;left:-4px;"></div>
       </div>
     </div>
   `
@@ -105,8 +132,9 @@ export default function MapView({ complexes, selectedId, onSelect }) {
       const map = L.map(containerRef.current, {
         center: [37.5172, 127.0473],
         zoom: 11,
-        zoomControl: true,
+        zoomControl: false,
       })
+      L.control.zoom({ position: 'bottomright' }).addTo(map)
 
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; OpenStreetMap',
@@ -131,6 +159,21 @@ export default function MapView({ complexes, selectedId, onSelect }) {
       engineRef.current = null
     }
   }, [])
+
+  // 1-b. 모바일 탭 전환/리사이즈 시 지도 타일 깨짐 방지
+  useEffect(() => {
+    if (!containerRef.current || !mapReady) return
+    const ro = new ResizeObserver(() => {
+      if (!mapRef.current) return
+      if (engineRef.current === 'kakao') {
+        mapRef.current.relayout()
+      } else if (engineRef.current === 'leaflet') {
+        mapRef.current.invalidateSize()
+      }
+    })
+    ro.observe(containerRef.current)
+    return () => ro.disconnect()
+  }, [mapReady])
 
   // 2. 카카오맵 일반지도 / 스카이뷰 전환
   useEffect(() => {
@@ -160,28 +203,33 @@ export default function MapView({ complexes, selectedId, onSelect }) {
         const isSelected = c.complexId === selectedId
         const isTop3 = c.rank <= 3
         const pos = new maps.LatLng(c.lat, c.lng)
+        const baseZ = isSelected ? 200 : isTop3 ? 40 - c.rank : 20 - c.rank
 
         const wrapper = document.createElement('div')
         wrapper.innerHTML = buildPinHtml(c, isSelected, isTop3)
-        wrapper.addEventListener('click', (e) => {
-          e.stopPropagation()
-          onSelect(c.complexId)
-        })
 
         const overlay = new maps.CustomOverlay({
           position: pos,
           content: wrapper,
           xAnchor: 0.5,
-          yAnchor: 1.15,
-          zIndex: isSelected ? 100 : isTop3 ? 20 : 10,
+          yAnchor: 1.05,
+          zIndex: baseZ,
         })
+
+        wrapper.addEventListener('mouseenter', () => overlay.setZIndex(500))
+        wrapper.addEventListener('mouseleave', () => overlay.setZIndex(baseZ))
+        wrapper.addEventListener('click', (e) => {
+          e.stopPropagation()
+          onSelect(c.complexId)
+        })
+
         overlay.setMap(map)
         overlaysRef.current.push(overlay)
         bounds.extend(pos)
       })
 
       if (!selectedId) {
-        map.setBounds(bounds, 48, 48, 48, 48)
+        map.setBounds(bounds, 56, 56, 56, 56)
       }
       return
     }
@@ -200,11 +248,14 @@ export default function MapView({ complexes, selectedId, onSelect }) {
 
         const icon = L.divIcon({
           className: 'custom-price-pin',
-          html: `<div style="transform: translate(-50%, -100%);">${buildPinHtml(c, isSelected, isTop3)}</div>`,
+          html: `<div style="transform: translate(-50%, -100%); width: max-content;">${buildPinHtml(c, isSelected, isTop3)}</div>`,
           iconSize: [0, 0],
         })
 
-        const marker = L.marker([c.lat, c.lng], { icon })
+        const marker = L.marker([c.lat, c.lng], {
+          icon,
+          zIndexOffset: isSelected ? 1000 : isTop3 ? 200 - c.rank * 10 : 50 - c.rank,
+        })
           .addTo(map)
           .on('click', () => onSelect(c.complexId))
 
@@ -213,7 +264,7 @@ export default function MapView({ complexes, selectedId, onSelect }) {
       })
 
       if (bounds.length > 0 && !selectedId) {
-        map.fitBounds(bounds, { padding: [48, 48], maxZoom: 13 })
+        map.fitBounds(bounds, { padding: [56, 56], maxZoom: 13 })
       }
     }
   }, [complexes, selectedId, onSelect, mapReady])
@@ -232,15 +283,26 @@ export default function MapView({ complexes, selectedId, onSelect }) {
       }
       map.panTo(pos)
     } else if (engineRef.current === 'leaflet') {
-      map.flyTo([target.lat, target.lng], 13, { duration: 0.6 })
+      map.flyTo([target.lat, target.lng], 14, { duration: 0.5 })
     }
   }, [selectedId, complexes, mapReady])
 
+  const validCount = (complexes || []).filter((c) => c.lat != null && c.lng != null).length
+
   return (
-    <div className="relative w-full h-full rounded-2xl overflow-hidden">
+    <div className="relative w-full h-full rounded-2xl overflow-hidden bg-slate-100">
       <div ref={containerRef} className="w-full h-full" />
+
+      {/* 좌측 상단 단지 수 배지 */}
+      {validCount > 0 && (
+        <div className="absolute top-3 left-3 z-20 px-2.5 py-1 rounded-xl bg-white/95 backdrop-blur border border-slate-200 shadow-sm text-[11px] font-bold text-slate-700">
+          지도 표시 <span className="text-blue-600">{validCount}</span>개 단지
+        </div>
+      )}
+
+      {/* 우측 상단 카카오맵 일반/스카이뷰 전환 */}
       {engine === 'kakao' && (
-        <div className="absolute top-3 right-3 z-20 flex bg-white/95 backdrop-blur rounded-xl shadow-md border border-slate-200 p-1 text-xs font-bold">
+        <div className="absolute top-3 right-3 z-20 flex bg-white/95 backdrop-blur rounded-xl shadow-md border border-slate-200 p-0.5 text-[11px] font-bold">
           <button
             type="button"
             onClick={() => setMapType('ROADMAP')}

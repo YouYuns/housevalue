@@ -9,9 +9,12 @@ import {
   Train,
   Car,
   RotateCcw,
-  Home,
   LogOut,
   CheckCircle2,
+  Map as MapIcon,
+  List,
+  RefreshCw,
+  X,
 } from 'lucide-react'
 import MapView from './components/MapView'
 import SyncModal from './components/SyncModal'
@@ -42,6 +45,20 @@ const EXAMPLE_PROMPTS = [
   '현금 2억, 부부합산 1억 2천, 경기 30평대 투자',
   '생애최초 신혼, 현금 1억, 연봉 7천, 지금 서울',
   '5년 뒤에는 어디까지 살 수 있어?',
+]
+
+const REGION_OPTIONS = [
+  { value: '', label: '수도권 전체' },
+  { value: '11', label: '서울' },
+  { value: '41', label: '경기' },
+  { value: '28', label: '인천' },
+]
+
+const AREA_OPTIONS = [
+  { value: 'ALL', label: '전체 평형' },
+  { value: '59', label: '20평대' },
+  { value: '84', label: '30평대' },
+  { value: '101+', label: '40평대+' },
 ]
 
 function formatMoney(manwon) {
@@ -77,18 +94,22 @@ export default function App() {
 
   const [chatInput, setChatInput] = useState('')
   const [assistantMsg, setAssistantMsg] = useState(
-    '가진 돈과 연봉을 편하게 말해 주세요. 지금과 몇 년 뒤 살 수 있는 최고의 아파트를 찾아드릴게요.'
+    '가진 돈과 연봉을 편하게 입력하거나 직접 조절해 보세요.'
   )
-  const [showAdvanced, setShowAdvanced] = useState(false)
+  const [showFilters, setShowFilters] = useState(false)
+  const [mobileTab, setMobileTab] = useState('MAP') // 'MAP' | 'LIST'
   const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(false)
+  const [slowNotice, setSlowNotice] = useState(false)
   const [selectedId, setSelectedId] = useState(null)
   const [showSync, setShowSync] = useState(false)
   const [error, setError] = useState(null)
+
   const [user, setUser] = useState(null)
   const [authLoading, setAuthLoading] = useState(false)
   const [saveStatus, setSaveStatus] = useState('idle') // 'idle' | 'saving' | 'saved'
   const skipNextSaveRef = useRef(false)
+  const abortRef = useRef(null)
 
   useEffect(() => {
     try {
@@ -109,17 +130,13 @@ export default function App() {
         },
         body: JSON.stringify({ profile: profileToSave, lastChatSummary: summaryText }),
       })
-      if (res.ok) {
-        setSaveStatus('saved')
-      } else {
-        setSaveStatus('idle')
-      }
+      setSaveStatus(res.ok ? 'saved' : 'idle')
     } catch {
       setSaveStatus('idle')
     }
   }, [])
 
-  // 카카오 OAuth 콜백 처리 및 기존 로그인 세션 복원
+  // 카카오 OAuth 콜백 및 기존 세션 복원
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     const code = params.get('code')
@@ -143,15 +160,11 @@ export default function App() {
           if (data.user?.profile) {
             skipNextSaveRef.current = true
             setForm((prev) => ({ ...prev, ...data.user.profile }))
-            setAssistantMsg(
-              `${data.user.nickname}님 반가워요! 저장해 둔 내 조건을 자동으로 불러왔어요.`
-            )
+            setAssistantMsg(`${data.user.nickname}님 반가워요! 저장해 둔 내 조건을 불러왔어요.`)
             setSaveStatus('saved')
           } else {
             await syncProfileToServer(form, assistantMsg)
-            setAssistantMsg(
-              `${data.user.nickname}님 환영해요! 지금 입력된 조건을 계정에 저장해 두었어요.`
-            )
+            setAssistantMsg(`${data.user.nickname}님 환영해요! 현재 조건을 계정에 저장했어요.`)
           }
         } catch (e) {
           setError(e.message)
@@ -186,7 +199,7 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // 로그인 상태에서 조건이 변경되면 자동으로 DB에 저장
+  // 로그인 상태에서 조건 변경 시 DB 자동 저장
   useEffect(() => {
     if (!user) return
     if (skipNextSaveRef.current) {
@@ -199,52 +212,52 @@ export default function App() {
     return () => clearTimeout(timer)
   }, [form, user, assistantMsg, syncProfileToServer])
 
-  const handleKakaoLogin = async () => {
-    setAuthLoading(true)
-    setError(null)
-    try {
-      const res = await fetch(`${API_BASE}/api/auth/kakao/config`)
-      const data = await res.json()
-      if (!data.configured || !data.clientId) {
-        throw new Error('서버에 KAKAO_REST_API_KEY가 아직 설정되지 않았습니다.')
-      }
-      const redirectUri = `${window.location.origin}/auth/kakao/callback`
-      window.location.href =
-        `https://kauth.kakao.com/oauth/authorize?client_id=${encodeURIComponent(data.clientId)}` +
-        `&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code`
-    } catch (e) {
-      setError(e.message)
-      setAuthLoading(false)
-    }
-  }
-
-  const handleLogout = () => {
-    localStorage.removeItem(AUTH_TOKEN_KEY)
-    setUser(null)
-    setSaveStatus('idle')
-  }
-
   const runSimulation = useCallback(async (payload) => {
+    if (abortRef.current) {
+      abortRef.current.abort()
+    }
+    const controller = new AbortController()
+    abortRef.current = controller
+
     setLoading(true)
     setError(null)
+    setSlowNotice(false)
+
+    const slowTimer = setTimeout(() => setSlowNotice(true), 4000)
+    const timeoutTimer = setTimeout(() => controller.abort(), 45000)
+
     try {
       const res = await fetch(`${API_BASE}/api/simulate`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
+        signal: controller.signal,
       })
-      if (!res.ok) throw new Error('서버를 깨우는 중입니다. 잠시 후 다시 시도해 주세요.')
+      if (!res.ok) {
+        throw new Error(`서버 응답 오류 (${res.status}). 잠시 후 다시 시도해 주세요.`)
+      }
       const data = await res.json()
       setResult(data)
     } catch (e) {
-      setError(e.message)
+      if (e.name === 'AbortError') {
+        if (abortRef.current === controller) {
+          setError('무료 서버가 깨어나는 데 시간이 오래 걸리고 있어요. [다시 불러오기]를 눌러주세요.')
+        }
+      } else {
+        setError('서버에 연결하지 못했습니다. 무료 서버가 깨어나는 중일 수 있어요.')
+      }
     } finally {
-      setLoading(false)
+      clearTimeout(slowTimer)
+      clearTimeout(timeoutTimer)
+      if (abortRef.current === controller) {
+        setLoading(false)
+        setSlowNotice(false)
+      }
     }
   }, [])
 
   useEffect(() => {
-    const timer = setTimeout(() => runSimulation(form), 200)
+    const timer = setTimeout(() => runSimulation(form), 250)
     return () => clearTimeout(timer)
   }, [form, runSimulation])
 
@@ -273,39 +286,61 @@ export default function App() {
     }
   }
 
+  const handleKakaoLogin = async () => {
+    setAuthLoading(true)
+    setError(null)
+    try {
+      const res = await fetch(`${API_BASE}/api/auth/kakao/config`)
+      const data = await res.json()
+      if (!data.configured || !data.clientId) {
+        throw new Error('서버에 KAKAO_REST_API_KEY가 아직 설정되지 않았습니다.')
+      }
+      const redirectUri = `${window.location.origin}/auth/kakao/callback`
+      window.location.href =
+        `https://kauth.kakao.com/oauth/authorize?client_id=${encodeURIComponent(data.clientId)}` +
+        `&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code`
+    } catch (e) {
+      setError(e.message)
+      setAuthLoading(false)
+    }
+  }
+
+  const handleLogout = () => {
+    localStorage.removeItem(AUTH_TOKEN_KEY)
+    setUser(null)
+    setSaveStatus('idle')
+  }
+
   const updateField = (key, value) => setForm((prev) => ({ ...prev, [key]: value }))
   const resetProfile = () => {
     setForm(DEFAULT_FORM)
-    setAssistantMsg('조건을 처음 상태로 되돌렸어요.')
+    setSelectedId(null)
+    setAssistantMsg('조건을 기본값으로 되돌렸어요.')
   }
 
   const budget = result?.budget
   const complexes = result?.topComplexes || []
+  const selectedComplex = complexes.find((c) => c.complexId === selectedId) || null
 
-  const regionLabel =
-    form.regionPrefix === '11' ? '서울' : form.regionPrefix === '41' ? '경기' : form.regionPrefix === '28' ? '인천' : '수도권 전체'
-  const areaLabel =
-    form.areaFilter === '59' ? '20평대' : form.areaFilter === '84' ? '30평대' : form.areaFilter === '101+' ? '40평대+' : '평형 전체'
+  const regionLabel = REGION_OPTIONS.find((r) => r.value === form.regionPrefix)?.label || '수도권 전체'
+  const areaLabel = AREA_OPTIONS.find((a) => a.value === form.areaFilter)?.label || '전체 평형'
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F5F7FA] text-slate-900">
-      {/* Clean Light Header */}
+      {/* 1. 콤팩트 상단 헤더 (모바일/PC 공통) */}
       <header className="bg-white border-b border-slate-200/80 sticky top-0 z-30">
-        <div className="max-w-[1440px] mx-auto px-4 h-14 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <img src="/favicon.svg" alt="ZIPPIN" className="w-8 h-8 rounded-xl shadow-sm" />
-            <div className="flex items-baseline gap-1.5">
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-4 h-13 py-2 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <img src="/favicon.svg" alt="ZIPPIN" className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl shadow-sm shrink-0" />
+            <div className="flex items-baseline gap-1.5 truncate">
               <span className="font-black text-base tracking-tight text-slate-900">집핀</span>
-              <span className="text-[11px] font-extrabold tracking-widest text-blue-600">ZIPPIN</span>
+              <span className="text-[10px] font-extrabold tracking-widest text-blue-600">ZIPPIN</span>
             </div>
-            <span className="hidden sm:inline text-xs text-slate-400 font-medium ml-1">
-              내 돈으로 꽂는 내 집 핀
-            </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {user ? (
-              <div className="flex items-center gap-1.5 pl-1.5 pr-2 py-1 rounded-xl bg-slate-50 border border-slate-200">
+              <div className="flex items-center gap-1.5 pl-1.5 pr-1.5 py-1 rounded-xl bg-slate-50 border border-slate-200">
                 {user.profileImageUrl ? (
                   <img
                     src={user.profileImageUrl}
@@ -317,14 +352,11 @@ export default function App() {
                     {user.nickname?.slice(0, 1)}
                   </div>
                 )}
-                <span className="text-xs font-bold text-slate-800 max-w-[80px] truncate">
+                <span className="text-xs font-bold text-slate-800 max-w-[64px] sm:max-w-[90px] truncate">
                   {user.nickname}
                 </span>
                 {saveStatus === 'saved' && (
-                  <span
-                    title="내 조건이 계정에 자동 저장됨"
-                    className="hidden sm:inline-flex items-center gap-0.5 text-[10px] font-semibold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded-md"
-                  >
+                  <span className="hidden sm:inline-flex items-center gap-0.5 text-[10px] font-semibold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded-md">
                     <CheckCircle2 className="w-3 h-3" />
                     저장됨
                   </span>
@@ -332,7 +364,7 @@ export default function App() {
                 <button
                   onClick={handleLogout}
                   title="로그아웃"
-                  className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition"
+                  className="p-1 rounded-lg text-slate-400 hover:text-slate-700 transition"
                 >
                   <LogOut className="w-3.5 h-3.5" />
                 </button>
@@ -341,29 +373,31 @@ export default function App() {
               <button
                 onClick={handleKakaoLogin}
                 disabled={authLoading}
-                className="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-[#FEE500] hover:bg-[#F5DC00] disabled:opacity-60 text-[#191919] flex items-center gap-1.5 shadow-sm transition"
+                className="px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-extrabold bg-[#FEE500] hover:bg-[#F5DC00] disabled:opacity-60 text-[#191919] flex items-center gap-1 shadow-sm transition"
               >
-                <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
+                <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor">
                   <path d="M12 3C6.48 3 2 6.58 2 11c0 2.83 1.87 5.32 4.68 6.72-.2.74-.73 2.68-.84 3.1-.13.52.19.51.4.37.17-.11 2.62-1.78 3.68-2.5.68.1 1.37.15 2.08.15 5.52 0 10-3.58 10-8s-4.48-8-10-8z" />
                 </svg>
-                <span>{authLoading ? '로그인 중...' : '카카오 로그인'}</span>
+                <span>{authLoading ? '로그인...' : '로그인'}</span>
               </button>
             )}
+
             <button
-              onClick={() => setShowAdvanced((v) => !v)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 border transition ${
-                showAdvanced
-                  ? 'bg-blue-50 border-blue-300 text-blue-700'
-                  : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+              onClick={() => setShowFilters((v) => !v)}
+              className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 border transition ${
+                showFilters
+                  ? 'bg-blue-600 border-blue-600 text-white'
+                  : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
               }`}
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
-              직접 조절
+              <span>직접 설정</span>
             </button>
+
             <button
               onClick={() => setShowSync(true)}
               title="공공 API 실거래가 동기화"
-              className="p-2 rounded-xl bg-white border border-slate-200 text-slate-500 hover:text-blue-600 hover:border-blue-200 transition"
+              className="p-1.5 sm:p-2 rounded-xl bg-white border border-slate-200 text-slate-500 hover:text-blue-600 hover:border-blue-200 transition"
             >
               <Database className="w-4 h-4" />
             </button>
@@ -371,37 +405,48 @@ export default function App() {
         </div>
       </header>
 
-      {/* Friendly Hero Search / Chat Area */}
+      {/* 2. 상단 검색 + 예산 요약 바 (모바일에서도 콤팩트하게) */}
       <section className="bg-white border-b border-slate-200/80">
-        <div className="max-w-[1440px] mx-auto px-4 py-5 space-y-3.5">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
-            <div>
-              <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
-                {form.yearsLater === 0
-                  ? '지금 내 돈으로 어디까지 살 수 있을까?'
-                  : `${form.yearsLater}년 뒤, 내 돈으로 어디까지 살 수 있을까?`}
-              </h1>
-              <p className="text-xs sm:text-sm text-slate-500 mt-1 flex items-center gap-1.5">
-                <Sparkles className="w-4 h-4 text-blue-600 shrink-0" />
-                <span>{assistantMsg}</span>
-              </p>
-            </div>
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-4 py-3 space-y-2.5">
+          {/* 대화형 검색창 + 최대 예산 요약 */}
+          <div className="flex flex-col lg:flex-row lg:items-center gap-2.5">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                handleChatSubmit()
+              }}
+              className="flex-1 flex gap-1.5"
+            >
+              <input
+                value={chatInput}
+                onChange={(e) => setChatInput(e.target.value)}
+                placeholder='말로 검색: 예) "현금 1억, 연봉 6천, 신혼 서울 20평대"'
+                className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-[#F5F7FA] border border-slate-200 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 focus:outline-none text-sm text-slate-900 placeholder:text-slate-400 transition"
+              />
+              <button
+                type="submit"
+                disabled={loading}
+                className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold text-sm flex items-center gap-1.5 shadow-sm shrink-0 transition"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>찾기</span>
+              </button>
+            </form>
 
-            {/* Easy Budget Highlight Pill */}
             {budget && (
-              <div className="flex items-center gap-3 bg-blue-50/80 border border-blue-100 rounded-2xl px-4 py-2.5 shrink-0">
+              <div className="flex items-center justify-between lg:justify-start gap-3 bg-blue-50/90 border border-blue-100 rounded-xl px-3.5 py-2 shrink-0">
                 <div>
-                  <div className="text-[11px] font-semibold text-blue-600">
-                    {form.yearsLater === 0 ? '지금' : `${form.yearsLater}년 뒤`} 살 수 있는 최대 집값
+                  <div className="text-[10px] font-bold text-blue-600">
+                    {form.yearsLater === 0 ? '지금' : `${form.yearsLater}년 뒤`} 최대 매수 예산
                   </div>
-                  <div className="text-lg font-black text-slate-900 leading-tight">
+                  <div className="text-base sm:text-lg font-black text-slate-900 leading-tight">
                     {formatMoney(budget.maxPurchaseBudgetManwon)}
                   </div>
                 </div>
-                <div className="h-8 w-px bg-blue-200/80" />
+                <div className="h-7 w-px bg-blue-200/80" />
                 <div className="text-right">
-                  <div className="text-[11px] text-slate-500">한 달 대출금 (30년)</div>
-                  <div className="text-sm font-bold text-slate-800">
+                  <div className="text-[10px] text-slate-500">월 원리금 (30년)</div>
+                  <div className="text-xs sm:text-sm font-extrabold text-slate-800">
                     약 {budget.estimatedMonthlyPaymentManwon}만 원
                   </div>
                 </div>
@@ -409,172 +454,323 @@ export default function App() {
             )}
           </div>
 
-          {/* One-line Natural Language Input */}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              handleChatSubmit()
-            }}
-            className="flex gap-2"
-          >
-            <input
-              value={chatInput}
-              onChange={(e) => setChatInput(e.target.value)}
-              placeholder='편하게 말해 보세요! 예) "현금 1억, 연봉 6천, 월 150 저축, 3년 뒤 서울 20평대"'
-              className="flex-1 px-4 py-3 rounded-2xl bg-[#F5F7FA] border border-slate-200 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 focus:outline-none text-sm text-slate-900 placeholder:text-slate-400 transition"
-            />
+          {/* 현재 조건 요약 칩 (클릭하면 직접 설정 열림) + 예시 문구 가로 스크롤 */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 text-xs">
             <button
-              type="submit"
-              disabled={loading}
-              className="px-5 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold text-sm flex items-center gap-1.5 shadow-sm shrink-0 transition"
+              type="button"
+              onClick={() => setShowFilters((v) => !v)}
+              className="px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 font-bold whitespace-nowrap shrink-0"
             >
-              <Send className="w-4 h-4" />
-              <span>찾기</span>
+              현금 {formatMoney(form.cashManwon)} · 연봉 {formatMoney(form.annualIncomeManwon)}
             </button>
-          </form>
-
-          {/* Quick Example Chips + Saved Condition Summary */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-semibold text-slate-400 mr-1">이렇게 물어보세요</span>
-              {EXAMPLE_PROMPTS.map((p) => (
-                <button
-                  key={p}
-                  onClick={() => handleChatSubmit(p)}
-                  className="px-3 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-600 text-xs font-medium transition"
-                >
-                  “{p}”
-                </button>
-              ))}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-1.5 text-xs">
-              <span className="px-2.5 py-1 rounded-full bg-white border border-slate-200 text-slate-700 font-semibold">
-                현금 {formatMoney(form.cashManwon)}
+            <button
+              type="button"
+              onClick={() => setShowFilters((v) => !v)}
+              className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 font-semibold whitespace-nowrap shrink-0"
+            >
+              {regionLabel} · {areaLabel}
+            </button>
+            {form.firstTimeBuyer && (
+              <span className="px-2 py-1 rounded-full bg-emerald-50 text-emerald-700 font-semibold whitespace-nowrap shrink-0">
+                생애최초
               </span>
-              <span className="px-2.5 py-1 rounded-full bg-white border border-slate-200 text-slate-700 font-semibold">
-                연봉 {formatMoney(form.annualIncomeManwon)}
+            )}
+            {form.policyLoanEligible && (
+              <span className="px-2 py-1 rounded-full bg-violet-50 text-violet-700 font-semibold whitespace-nowrap shrink-0">
+                신혼·특례
               </span>
-              <span className="px-2.5 py-1 rounded-full bg-white border border-slate-200 text-slate-700 font-semibold">
-                월 저축 {form.monthlySavingManwon}만
-              </span>
-              <span className="px-2.5 py-1 rounded-full bg-white border border-slate-200 text-slate-600">
-                {regionLabel} · {areaLabel}
-              </span>
+            )}
+            <button
+              onClick={resetProfile}
+              title="조건 초기화"
+              className="p-1.5 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 shrink-0 transition"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+            </button>
+            <span className="hidden md:inline text-slate-300 mx-1">|</span>
+            {EXAMPLE_PROMPTS.map((p) => (
               <button
-                onClick={resetProfile}
-                title="조건 초기화"
-                className="p-1.5 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition"
+                key={p}
+                onClick={() => handleChatSubmit(p)}
+                className="hidden md:inline-block px-2.5 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-600 text-[11px] font-medium whitespace-nowrap shrink-0 transition"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
+                “{p}”
               </button>
-            </div>
+            ))}
           </div>
+
+          {assistantMsg && (
+            <p className="text-[11px] sm:text-xs text-slate-500 flex items-center gap-1.5 truncate">
+              <Sparkles className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+              <span className="truncate">{assistantMsg}</span>
+            </p>
+          )}
         </div>
       </section>
 
-      {/* Optional Simple Sliders Drawer */}
-      {showAdvanced && (
-        <div className="bg-slate-50 border-b border-slate-200 px-4 py-4">
-          <div className="max-w-[1440px] mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
-            <div className="bg-white p-3 rounded-xl border border-slate-200">
-              <div className="flex justify-between mb-1.5">
-                <span className="text-slate-500 font-medium">지금 가진 현금</span>
-                <span className="font-bold text-blue-600">{formatMoney(form.cashManwon)}</span>
+      {/* 3. 직접 설정 패널 (대화형 없이도 숫자/슬라이더/지역/평형 바로 조절) */}
+      {showFilters && (
+        <div className="bg-slate-50 border-b border-slate-200 px-3 sm:px-4 py-3.5">
+          <div className="max-w-[1440px] mx-auto space-y-3 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              {/* 보유 현금 */}
+              <div className="bg-white p-3 rounded-xl border border-slate-200 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-600 font-bold">보유 현금</span>
+                  <div className="flex items-center gap-1">
+                    <input
+                      type="number"
+                      min={0}
+                      max={300000}
+                      step={500}
+                      value={form.cashManwon}
+                      onChange={(e) => updateField('cashManwon', Math.max(0, Number(e.target.value) || 0))}
+                      className="w-20 text-right px-2 py-0.5 rounded-lg border border-slate-200 font-bold text-blue-600"
+                    />
+                    <span className="text-slate-400">만원</span>
+                  </div>
+                </div>
+                <input
+                  type="range"
+                  min={1000}
+                  max={60000}
+                  step={1000}
+                  value={Math.min(60000, form.cashManwon)}
+                  onChange={(e) => updateField('cashManwon', Number(e.target.value))}
+                  className="w-full accent-blue-600"
+                />
+                <div className="flex gap-1">
+                  {[5000, 10000, 20000, 30000].map((v) => (
+                    <button
+                      key={v}
+                      type="button"
+                      onClick={() => updateField('cashManwon', v)}
+                      className={`flex-1 py-1 rounded-lg font-semibold ${
+                        form.cashManwon === v
+                          ? 'bg-blue-600 text-white'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      {formatMoney(v)}
+                    </button>
+                  ))}
+                </div>
               </div>
-              <input
-                type="range"
-                min={2000}
-                max={60000}
-                step={1000}
-                value={form.cashManwon}
-                onChange={(e) => updateField('cashManwon', Number(e.target.value))}
-                className="w-full accent-blue-600"
-              />
-            </div>
-            <div className="bg-white p-3 rounded-xl border border-slate-200">
-              <div className="flex justify-between mb-1.5">
-                <span className="text-slate-500 font-medium">세전 연봉</span>
-                <span className="font-bold text-blue-600">{formatMoney(form.annualIncomeManwon)}</span>
+
+              {/* 세전 연봉 */}
+              <div className="bg-white p-3 rounded-xl border border-slate-200 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-600 font-bold">세전 연봉 (부부합산)</span>
+                  <div className="flex items-center gap-1">
+                    <input
+                      type="number"
+                      min={0}
+                      max={100000}
+                      step={500}
+                      value={form.annualIncomeManwon}
+                      onChange={(e) => updateField('annualIncomeManwon', Math.max(0, Number(e.target.value) || 0))}
+                      className="w-20 text-right px-2 py-0.5 rounded-lg border border-slate-200 font-bold text-blue-600"
+                    />
+                    <span className="text-slate-400">만원</span>
+                  </div>
+                </div>
+                <input
+                  type="range"
+                  min={2500}
+                  max={25000}
+                  step={500}
+                  value={Math.min(25000, form.annualIncomeManwon)}
+                  onChange={(e) => updateField('annualIncomeManwon', Number(e.target.value))}
+                  className="w-full accent-blue-600"
+                />
+                <div className="flex gap-1">
+                  {[4000, 6000, 8000, 12000].map((v) => (
+                    <button
+                      key={v}
+                      type="button"
+                      onClick={() => updateField('annualIncomeManwon', v)}
+                      className={`flex-1 py-1 rounded-lg font-semibold ${
+                        form.annualIncomeManwon === v
+                          ? 'bg-blue-600 text-white'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      {formatMoney(v)}
+                    </button>
+                  ))}
+                </div>
               </div>
-              <input
-                type="range"
-                min={2500}
-                max={25000}
-                step={500}
-                value={form.annualIncomeManwon}
-                onChange={(e) => updateField('annualIncomeManwon', Number(e.target.value))}
-                className="w-full accent-blue-600"
-              />
-            </div>
-            <div className="bg-white p-3 rounded-xl border border-slate-200">
-              <div className="flex justify-between mb-1.5">
-                <span className="text-slate-500 font-medium">매달 모으는 돈</span>
-                <span className="font-bold text-emerald-600">월 {form.monthlySavingManwon}만 원</span>
+
+              {/* 월 저축액 */}
+              <div className="bg-white p-3 rounded-xl border border-slate-200 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-600 font-bold">매달 저축액</span>
+                  <div className="flex items-center gap-1">
+                    <input
+                      type="number"
+                      min={0}
+                      max={2000}
+                      step={10}
+                      value={form.monthlySavingManwon}
+                      onChange={(e) => updateField('monthlySavingManwon', Math.max(0, Number(e.target.value) || 0))}
+                      className="w-16 text-right px-2 py-0.5 rounded-lg border border-slate-200 font-bold text-emerald-600"
+                    />
+                    <span className="text-slate-400">만원/월</span>
+                  </div>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={600}
+                  step={10}
+                  value={Math.min(600, form.monthlySavingManwon)}
+                  onChange={(e) => updateField('monthlySavingManwon', Number(e.target.value))}
+                  className="w-full accent-emerald-600"
+                />
+                <div className="flex gap-1">
+                  {[50, 100, 200, 300].map((v) => (
+                    <button
+                      key={v}
+                      type="button"
+                      onClick={() => updateField('monthlySavingManwon', v)}
+                      className={`flex-1 py-1 rounded-lg font-semibold ${
+                        form.monthlySavingManwon === v
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      {v}만
+                    </button>
+                  ))}
+                </div>
               </div>
-              <input
-                type="range"
-                min={0}
-                max={600}
-                step={10}
-                value={form.monthlySavingManwon}
-                onChange={(e) => updateField('monthlySavingManwon', Number(e.target.value))}
-                className="w-full accent-emerald-600"
-              />
             </div>
+
+            {/* 지역 · 평형 · 우대조건 */}
             <div className="bg-white p-3 rounded-xl border border-slate-200 flex flex-wrap items-center gap-3">
-              <label className="flex items-center gap-1.5 cursor-pointer font-medium text-slate-700">
-                <input
-                  type="checkbox"
-                  checked={form.firstTimeBuyer}
-                  onChange={(e) => updateField('firstTimeBuyer', e.target.checked)}
-                  className="accent-blue-600"
-                />
-                첫 집 구매
-              </label>
-              <label className="flex items-center gap-1.5 cursor-pointer font-medium text-slate-700">
-                <input
-                  type="checkbox"
-                  checked={form.policyLoanEligible}
-                  onChange={(e) => updateField('policyLoanEligible', e.target.checked)}
-                  className="accent-blue-600"
-                />
-                신혼·특례대출
-              </label>
-              <button
-                onClick={() => updateField('mode', form.mode === 'RESIDENCE' ? 'INVESTMENT' : 'RESIDENCE')}
-                className="ml-auto px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 font-bold"
-              >
-                {form.mode === 'RESIDENCE' ? '살기 좋은 집 우선' : '오를 만한 집 우선'}
-              </button>
+              <div className="flex items-center gap-1">
+                <span className="text-slate-400 font-semibold mr-1">지역</span>
+                {REGION_OPTIONS.map((r) => (
+                  <button
+                    key={r.value}
+                    type="button"
+                    onClick={() => updateField('regionPrefix', r.value)}
+                    className={`px-2.5 py-1 rounded-lg font-bold transition ${
+                      form.regionPrefix === r.value
+                        ? 'bg-slate-900 text-white'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    {r.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-1">
+                <span className="text-slate-400 font-semibold mr-1">평형</span>
+                {AREA_OPTIONS.map((a) => (
+                  <button
+                    key={a.value}
+                    type="button"
+                    onClick={() => updateField('areaFilter', a.value)}
+                    className={`px-2.5 py-1 rounded-lg font-bold transition ${
+                      form.areaFilter === a.value
+                        ? 'bg-slate-900 text-white'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    {a.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3 ml-auto">
+                <label className="flex items-center gap-1.5 cursor-pointer font-semibold text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={form.firstTimeBuyer}
+                    onChange={(e) => updateField('firstTimeBuyer', e.target.checked)}
+                    className="accent-blue-600 w-3.5 h-3.5"
+                  />
+                  생애최초
+                </label>
+                <label className="flex items-center gap-1.5 cursor-pointer font-semibold text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={form.policyLoanEligible}
+                    onChange={(e) => updateField('policyLoanEligible', e.target.checked)}
+                    className="accent-blue-600 w-3.5 h-3.5"
+                  />
+                  신혼·특례대출
+                </label>
+                <button
+                  type="button"
+                  onClick={() => updateField('mode', form.mode === 'RESIDENCE' ? 'INVESTMENT' : 'RESIDENCE')}
+                  className="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 font-bold"
+                >
+                  {form.mode === 'RESIDENCE' ? '실거주 우선' : '투자(저평가) 우선'}
+                </button>
+              </div>
             </div>
           </div>
         </div>
       )}
 
-      {/* Main Content: Friendly Map + Easy TOP 10 List */}
-      <div className="flex-1 max-w-[1440px] w-full mx-auto p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* Left: Future Timeline Tabs + Map */}
-        <main className="lg:col-span-7 flex flex-col gap-3 min-h-[520px] lg:max-h-[calc(100vh-14.5rem)]">
-          {/* Simple Year Selector Buttons */}
+      {/* 4. 모바일 전용 [지도 보기 | 목록 보기] 전환 바 */}
+      <div className="lg:hidden bg-white border-b border-slate-200 px-3 py-2 flex items-center gap-2 sticky top-[52px] z-20">
+        <button
+          type="button"
+          onClick={() => setMobileTab('MAP')}
+          className={`flex-1 py-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition ${
+            mobileTab === 'MAP'
+              ? 'bg-blue-600 text-white shadow-sm'
+              : 'bg-slate-100 text-slate-600'
+          }`}
+        >
+          <MapIcon className="w-3.5 h-3.5" />
+          <span>지도 보기</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobileTab('LIST')}
+          className={`flex-1 py-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition ${
+            mobileTab === 'LIST'
+              ? 'bg-blue-600 text-white shadow-sm'
+              : 'bg-slate-100 text-slate-600'
+          }`}
+        >
+          <List className="w-3.5 h-3.5" />
+          <span>추천 목록 ({complexes.length})</span>
+        </button>
+      </div>
+
+      {/* 5. 메인 영역: PC는 좌측 지도 + 우측 목록 / 모바일은 탭 전환 */}
+      <div className="flex-1 max-w-[1440px] w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4">
+        {/* 좌측: 연도별 시뮬레이션 탭 + 지도 */}
+        <main
+          className={`lg:col-span-7 flex flex-col gap-2.5 ${
+            mobileTab === 'MAP' ? 'flex' : 'hidden lg:flex'
+          } h-[calc(100vh-14rem)] min-h-[460px] lg:h-[calc(100vh-12.5rem)]`}
+        >
+          {/* 연도별 예산 탭 */}
           {result?.milestones && (
-            <div className="bg-white rounded-2xl p-2 border border-slate-200/80 shadow-sm grid grid-cols-4 gap-2">
+            <div className="bg-white rounded-2xl p-1.5 border border-slate-200/80 shadow-sm grid grid-cols-4 gap-1.5 shrink-0">
               {result.milestones.map((m) => {
                 const active = form.yearsLater === m.yearsLater
                 return (
                   <button
                     key={m.yearsLater}
                     onClick={() => updateField('yearsLater', m.yearsLater)}
-                    className={`py-2 px-3 rounded-xl text-left transition ${
+                    className={`py-1.5 px-2 sm:px-3 rounded-xl text-left transition ${
                       active
                         ? 'bg-blue-600 text-white shadow-sm'
                         : 'bg-slate-50 text-slate-700 hover:bg-slate-100'
                     }`}
                   >
-                    <div className={`text-[11px] font-semibold ${active ? 'text-blue-100' : 'text-slate-500'}`}>
-                      {m.yearsLater === 0 ? '지금 당장' : `${m.yearsLater}년 뒤`}
+                    <div className={`text-[10px] font-semibold ${active ? 'text-blue-100' : 'text-slate-500'}`}>
+                      {m.yearsLater === 0 ? '지금' : `${m.yearsLater}년 뒤`}
                     </div>
-                    <div className="text-sm font-extrabold">
+                    <div className="text-xs sm:text-sm font-extrabold truncate">
                       {formatMoney(m.maxPurchaseBudgetManwon)}
                     </div>
                   </button>
@@ -583,55 +779,187 @@ export default function App() {
             </div>
           )}
 
-          {/* Map Box */}
-          <div className="flex-1 bg-white rounded-2xl p-2 border border-slate-200/80 shadow-sm min-h-[420px] relative">
-            {error && (
-              <div className="absolute inset-0 z-20 bg-white/90 backdrop-blur-sm flex items-center justify-center p-6 text-center rounded-2xl">
-                <div className="max-w-sm space-y-2">
-                  <div className="text-blue-600 font-bold text-sm">{error}</div>
-                  <p className="text-xs text-slate-500">
-                    무료 서버가 처음 깨어날 때 20~30초 정도 걸릴 수 있어요. 잠시 후 다시 눌러주세요.
+          {/* 지도 컨테이너 */}
+          <div className="flex-1 bg-white rounded-2xl p-1.5 border border-slate-200/80 shadow-sm relative min-h-[360px]">
+            {loading && complexes.length === 0 && (
+              <div className="absolute inset-0 z-30 bg-white/80 backdrop-blur-[2px] flex flex-col items-center justify-center p-6 text-center rounded-2xl gap-2">
+                <RefreshCw className="w-6 h-6 text-blue-600 animate-spin" />
+                <div className="text-sm font-bold text-slate-800">맞춤 아파트를 찾고 있어요...</div>
+                {slowNotice && (
+                  <p className="text-xs text-slate-500 max-w-xs">
+                    무료 서버가 잠에서 깨어나는 중입니다 (최초 1회 약 20~40초 소요).
                   </p>
+                )}
+              </div>
+            )}
+
+            {error && (
+              <div className="absolute inset-0 z-30 bg-white/95 backdrop-blur-sm flex items-center justify-center p-6 text-center rounded-2xl">
+                <div className="max-w-xs space-y-3">
+                  <div className="text-slate-900 font-bold text-sm">{error}</div>
+                  <button
+                    type="button"
+                    onClick={() => runSimulation(form)}
+                    className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    다시 불러오기
+                  </button>
                 </div>
               </div>
             )}
+
             <MapView complexes={complexes} selectedId={selectedId} onSelect={setSelectedId} />
+
+            {/* 모바일 지도 하단 선택 단지 미리보기 카드 (호갱노노 스타일) */}
+            {selectedComplex && (
+              <div className="lg:hidden absolute bottom-3 left-3 right-3 z-20 bg-white rounded-2xl p-3.5 shadow-xl border border-slate-200">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="px-1.5 py-0.5 rounded-md bg-blue-600 text-white text-[10px] font-extrabold">
+                        {selectedComplex.rank}위
+                      </span>
+                      <span className="font-extrabold text-sm text-slate-900 truncate">
+                        {selectedComplex.aptName}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-slate-500 mt-0.5">
+                      {selectedComplex.umdNm} · {toPyeongLabel(selectedComplex.areaType)} · 가치 {selectedComplex.totalScore}점
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedId(null)}
+                    className="p-1 text-slate-400 hover:text-slate-700"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="flex items-center justify-between mt-2.5 pt-2 border-t border-slate-100">
+                  <div>
+                    <div className="text-base font-black text-blue-600">
+                      {formatMoney(selectedComplex.projectedPriceManwon || selectedComplex.recentAvgPriceManwon)}
+                    </div>
+                    <div className="text-[11px] text-slate-500">
+                      월 대출금 약 {selectedComplex.estimatedMonthlyPaymentManwon}만 원
+                    </div>
+                  </div>
+                  <a
+                    href={selectedComplex.naverSearchUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-bold flex items-center gap-1"
+                  >
+                    네이버 매물 <ExternalLink className="w-3 h-3" />
+                  </a>
+                </div>
+              </div>
+            )}
           </div>
         </main>
 
-        {/* Right: Friendly TOP 10 Cards */}
-        <section className="lg:col-span-5 bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm flex flex-col lg:max-h-[calc(100vh-14.5rem)]">
-          <div className="flex items-center justify-between mb-3">
+        {/* 우측: 추천 아파트 TOP 목록 */}
+        <section
+          className={`lg:col-span-5 bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 shadow-sm flex-col ${
+            mobileTab === 'LIST' ? 'flex' : 'hidden lg:flex'
+          } lg:h-[calc(100vh-12.5rem)]`}
+        >
+          <div className="flex items-center justify-between mb-3 shrink-0">
             <div>
               <h2 className="font-extrabold text-base text-slate-900">
                 추천 아파트 TOP {complexes.length}
               </h2>
               <p className="text-xs text-slate-400">
-                {form.mode === 'INVESTMENT' ? '저평가 · 가치상승 기준으로 골랐어요' : '역세권 · 살기 좋은 기준으로 골랐어요'}
+                {form.mode === 'INVESTMENT' ? '저평가 · 가치상승 기준' : '역세권 · 살기 좋은 기준'}
               </p>
             </div>
-            {loading && <span className="text-xs font-semibold text-blue-600">찾는 중...</span>}
+            {loading ? (
+              <span className="text-xs font-bold text-blue-600 flex items-center gap-1">
+                <RefreshCw className="w-3 h-3 animate-spin" />
+                불러오는 중
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => runSimulation(form)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition"
+                title="새로고침"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
 
-          <div className="flex-1 overflow-y-auto space-y-3 pr-1">
+          <div className="flex-1 overflow-y-auto space-y-2.5 pr-0.5">
+            {/* 로딩 스켈레톤 */}
+            {loading && complexes.length === 0 && (
+              <div className="space-y-3">
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className="p-4 rounded-2xl border border-slate-100 bg-slate-50 animate-pulse space-y-2.5">
+                    <div className="h-4 bg-slate-200 rounded w-1/2" />
+                    <div className="h-3 bg-slate-200 rounded w-2/3" />
+                    <div className="h-12 bg-slate-200/70 rounded-xl" />
+                  </div>
+                ))}
+                {slowNotice && (
+                  <p className="text-center text-xs text-slate-500 pt-2">
+                    무료 서버가 깨어나는 중입니다. 잠시만 기다려 주세요...
+                  </p>
+                )}
+              </div>
+            )}
+
+            {/* 빈 결과 안내 */}
+            {!loading && !error && complexes.length === 0 && (
+              <div className="py-12 px-4 text-center space-y-3">
+                <div className="text-sm font-bold text-slate-700">
+                  현재 조건({formatMoney(budget?.maxPurchaseBudgetManwon)} 이하 · {regionLabel})에 맞는 단지가 없어요.
+                </div>
+                <p className="text-xs text-slate-500">
+                  예산/지역 조건을 넓히거나, 우측 상단 DB 버튼에서 원하는 구의 실거래가를 동기화해 보세요.
+                </p>
+                <div className="flex justify-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={resetProfile}
+                    className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold"
+                  >
+                    조건 초기화
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowSync(true)}
+                    className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold"
+                  >
+                    실거래가 동기화
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* 단지 카드 목록 */}
             {complexes.map((c) => {
               const isSelected = c.complexId === selectedId
               const walkMin = toWalkMin(c.nearestSubwayDistM)
               return (
                 <div
                   key={`${c.complexId}-${c.areaType}`}
-                  onClick={() => setSelectedId(c.complexId)}
-                  className={`p-4 rounded-2xl border cursor-pointer transition ${
+                  onClick={() => {
+                    setSelectedId(c.complexId)
+                    setMobileTab('MAP')
+                  }}
+                  className={`p-3.5 sm:p-4 rounded-2xl border cursor-pointer transition ${
                     isSelected
                       ? 'bg-blue-50/60 border-blue-500 ring-2 ring-blue-500/15'
                       : 'bg-white border-slate-200/90 hover:border-blue-300 hover:shadow-sm'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2 mb-2">
-                    <div>
-                      <div className="flex items-center gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
                         <span
-                          className={`px-2 py-0.5 rounded-lg text-xs font-extrabold ${
+                          className={`px-2 py-0.5 rounded-lg text-[11px] font-extrabold shrink-0 ${
                             c.rank <= 3
                               ? 'bg-blue-600 text-white'
                               : 'bg-slate-100 text-slate-700'
@@ -639,7 +967,9 @@ export default function App() {
                         >
                           {c.rank}위
                         </span>
-                        <span className="font-extrabold text-[15px] text-slate-900">{c.aptName}</span>
+                        <span className="font-extrabold text-[15px] text-slate-900 truncate">
+                          {c.aptName}
+                        </span>
                       </div>
                       <div className="text-xs text-slate-500 mt-1">
                         {c.umdNm} · {toPyeongLabel(c.areaType)}({c.areaType}㎡) · {c.buildYear || '-'}년 입주
@@ -649,57 +979,57 @@ export default function App() {
                       <div className="text-base font-black text-blue-600">
                         {formatMoney(c.projectedPriceManwon || c.recentAvgPriceManwon)}
                       </div>
-                      <div className="text-xs font-bold text-slate-500">
+                      <div className="text-[11px] font-bold text-slate-500">
                         가치 {c.totalScore}점
                       </div>
                     </div>
                   </div>
 
-                  {/* Easy Everyday Badges */}
-                  <div className="flex flex-wrap gap-1.5 text-xs mb-2.5">
+                  {/* 배지 */}
+                  <div className="flex flex-wrap gap-1.5 text-[11px] mb-2.5">
                     {c.dropRateFromPeak != null && c.dropRateFromPeak > 0 && (
-                      <span className="px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-600 font-semibold">
+                      <span className="px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 font-semibold">
                         최고가보다 {c.dropRateFromPeak}% 저렴
                       </span>
                     )}
                     {c.nearestSubwayName && (
-                      <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 font-medium flex items-center gap-1">
+                      <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-medium flex items-center gap-1">
                         <Train className="w-3 h-3 text-slate-500" />
                         {c.nearestSubwayName} {walkMin ? `도보 ${walkMin}분` : ''}
                       </span>
                     )}
                     {c.totalHouseholds && (
-                      <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 font-medium flex items-center gap-1">
+                      <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-medium flex items-center gap-1">
                         <Building2 className="w-3 h-3 text-slate-500" />
                         {c.totalHouseholds.toLocaleString()}세대
                       </span>
                     )}
                     {c.parkingPerHousehold && (
-                      <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 font-medium flex items-center gap-1">
+                      <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-medium flex items-center gap-1">
                         <Car className="w-3 h-3 text-slate-500" />
                         주차 {c.parkingPerHousehold}대
                       </span>
                     )}
                   </div>
 
-                  {/* Friendly AI Summary */}
-                  <p className="text-xs text-slate-600 leading-relaxed bg-[#F8FAFC] rounded-xl p-3 border border-slate-100 mb-3">
+                  {/* AI 요약 */}
+                  <p className="text-xs text-slate-600 leading-relaxed bg-[#F8FAFC] rounded-xl p-2.5 border border-slate-100 mb-2.5">
                     {c.aiBriefing}
                   </p>
 
-                  {/* Footer */}
-                  <div className="flex items-center justify-between text-xs pt-1">
+                  {/* 하단 */}
+                  <div className="flex items-center justify-between text-xs pt-0.5">
                     <span className="text-slate-500">
-                      한 달 대출금 <strong className="text-slate-900">약 {c.estimatedMonthlyPaymentManwon}만 원</strong>
+                      월 대출금 <strong className="text-slate-900">약 {c.estimatedMonthlyPaymentManwon}만 원</strong>
                     </span>
                     <a
                       href={c.naverSearchUrl}
                       target="_blank"
                       rel="noreferrer"
                       onClick={(e) => e.stopPropagation()}
-                      className="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold flex items-center gap-1 transition"
+                      className="px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold flex items-center gap-1 transition"
                     >
-                      네이버 매물 보기 <ExternalLink className="w-3 h-3" />
+                      네이버 매물 <ExternalLink className="w-3 h-3" />
                     </a>
                   </div>
                 </div>
