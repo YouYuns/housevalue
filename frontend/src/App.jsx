@@ -158,12 +158,13 @@ export default function App() {
       <header className="bg-white border-b border-slate-200/80 sticky top-0 z-30">
         <div className="max-w-[1440px] mx-auto px-4 h-14 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-blue-600 flex items-center justify-center text-white shadow-sm">
-              <Home className="w-4 h-4" />
+            <img src="/favicon.svg" alt="ZIPPIN" className="w-8 h-8 rounded-xl shadow-sm" />
+            <div className="flex items-baseline gap-1.5">
+              <span className="font-black text-base tracking-tight text-slate-900">집핀</span>
+              <span className="text-[11px] font-extrabold tracking-widest text-blue-600">ZIPPIN</span>
             </div>
-            <span className="font-extrabold text-base tracking-tight text-slate-900">집가치</span>
-            <span className="hidden sm:inline text-xs text-slate-400 font-medium">
-              내 돈으로 살 수 있는 최고의 집
+            <span className="hidden sm:inline text-xs text-slate-400 font-medium ml-1">
+              내 돈으로 꽂는 내 집 핀
             </span>
           </div>
 
