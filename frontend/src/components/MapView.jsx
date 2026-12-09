@@ -96,9 +96,57 @@ export default function MapView({ complexes, selectedId, onSelect }) {
   const engineRef = useRef(null) // 'kakao' | 'leaflet'
   const mapRef = useRef(null)
   const overlaysRef = useRef([])
+  const userMarkerRef = useRef(null)
   const [mapReady, setMapReady] = useState(false)
   const [engine, setEngine] = useState(null)
   const [mapType, setMapType] = useState('ROADMAP') // 'ROADMAP' | 'HYBRID'
+  const [locating, setLocating] = useState(false)
+
+  const moveToUserLocation = () => {
+    if (!navigator.geolocation || !mapRef.current) return
+    setLocating(true)
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const { latitude: lat, longitude: lng } = pos.coords
+        const map = mapRef.current
+        if (!map) {
+          setLocating(false)
+          return
+        }
+        if (engineRef.current === 'kakao' && window.kakao?.maps) {
+          const maps = window.kakao.maps
+          const latLng = new maps.LatLng(lat, lng)
+          map.setCenter(latLng)
+          map.setLevel(5)
+          if (userMarkerRef.current) userMarkerRef.current.setMap(null)
+          const dot = document.createElement('div')
+          dot.innerHTML =
+            '<div style="width:16px;height:16px;border-radius:9999px;background:#2563eb;border:3px solid #ffffff;box-shadow:0 0 0 6px rgba(37,99,235,0.22);"></div>'
+          userMarkerRef.current = new maps.CustomOverlay({
+            position: latLng,
+            content: dot,
+            xAnchor: 0.5,
+            yAnchor: 0.5,
+            zIndex: 5,
+          })
+          userMarkerRef.current.setMap(map)
+        } else if (engineRef.current === 'leaflet') {
+          map.setView([lat, lng], 13)
+          if (userMarkerRef.current) userMarkerRef.current.remove()
+          userMarkerRef.current = L.circleMarker([lat, lng], {
+            radius: 7,
+            color: '#ffffff',
+            weight: 3,
+            fillColor: '#2563eb',
+            fillOpacity: 1,
+          }).addTo(map)
+        }
+        setLocating(false)
+      },
+      () => setLocating(false),
+      { enableHighAccuracy: false, timeout: 6000, maximumAge: 60000 }
+    )
+  }
 
   // 1. 지도 초기화 (카카오맵 우선, 실패 시 Leaflet 폴백)
   useEffect(() => {
@@ -173,6 +221,13 @@ export default function MapView({ complexes, selectedId, onSelect }) {
     })
     ro.observe(containerRef.current)
     return () => ro.disconnect()
+  }, [mapReady])
+
+  // 1-c. 최초 로딩 시 내 현재 위치로 지도 중심 이동
+  useEffect(() => {
+    if (!mapReady) return
+    moveToUserLocation()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapReady])
 
   // 2. 카카오맵 일반지도 / 스카이뷰 전환
@@ -299,6 +354,16 @@ export default function MapView({ complexes, selectedId, onSelect }) {
           지도 표시 <span className="text-blue-600">{validCount}</span>개 단지
         </div>
       )}
+
+      {/* 좌측 하단 내 위치로 이동 버튼 */}
+      <button
+        type="button"
+        onClick={moveToUserLocation}
+        title="내 현재 위치로 이동"
+        className="absolute bottom-3 left-3 z-20 px-2.5 py-1.5 rounded-xl bg-white/95 backdrop-blur border border-slate-200 shadow-md text-[11px] font-bold text-slate-700 hover:bg-blue-50 hover:text-blue-600 flex items-center gap-1 transition"
+      >
+        <span>{locating ? '위치 찾는 중...' : '📍 내 위치'}</span>
+      </button>
 
       {/* 우측 상단 카카오맵 일반/스카이뷰 전환 */}
       {engine === 'kakao' && (

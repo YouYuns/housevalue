@@ -78,11 +78,13 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
                 s.score_defense AS scoreDefense,
                 s.score_infra AS scoreInfra,
                 ROUND(
-                    (COALESCE(s.score_price, 0) * :wPrice) +
-                    (COALESCE(s.score_location, 0) * :wLocation) +
-                    (COALESCE(s.score_product, 0) * :wProduct) +
-                    (COALESCE(s.score_defense, 0) * :wDefense) +
-                    (COALESCE(s.score_infra, 0) * :wInfra),
+                    (
+                        (COALESCE(s.score_price, 0) * CAST(:wPrice AS NUMERIC)) +
+                        (COALESCE(s.score_location, 0) * CAST(:wLocation AS NUMERIC)) +
+                        (COALESCE(s.score_product, 0) * CAST(:wProduct AS NUMERIC)) +
+                        (COALESCE(s.score_defense, 0) * CAST(:wDefense AS NUMERIC)) +
+                        (COALESCE(s.score_infra, 0) * CAST(:wInfra AS NUMERIC))
+                    ),
                     1
                 ) AS totalScore,
                 s.ai_summary AS aiSummary,
