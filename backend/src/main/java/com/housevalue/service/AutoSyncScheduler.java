@@ -95,10 +95,31 @@ public class AutoSyncScheduler {
     }
 
     public Map<String, Object> getStatus() {
+        long complexCount = -1;
+        long scoreCount = -1;
+        boolean dbConnected = false;
+        String dbError = "";
+        try {
+            complexCount = complexRepository.count();
+            scoreCount = scoreRepository.count();
+            dbConnected = true;
+        } catch (Exception e) {
+            Throwable root = e;
+            while (root.getCause() != null) root = root.getCause();
+            dbError = root.getClass().getSimpleName() + ": " + root.getMessage();
+        }
+        boolean publicApiConfigured = props.getPublicApi().getServiceKey() != null
+                && !props.getPublicApi().getServiceKey().isBlank();
+        boolean kakaoConfigured = props.getKakao().getRestApiKey() != null
+                && !props.getKakao().getRestApiKey().isBlank();
         return Map.of(
                 "running", running.get(),
-                "complexCount", complexRepository.count(),
-                "scoreCount", scoreRepository.count(),
+                "dbConnected", dbConnected,
+                "dbError", dbError,
+                "publicApiConfigured", publicApiConfigured,
+                "kakaoConfigured", kakaoConfigured,
+                "complexCount", complexCount,
+                "scoreCount", scoreCount,
                 "lastFinishedAt", lastFinishedAt != null ? lastFinishedAt.toString() : "",
                 "lastSummary", lastSummary
         );

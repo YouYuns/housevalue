@@ -494,7 +494,7 @@ export default function App() {
           </div>
 
           {/* 현재 조건 요약 칩 (클릭하면 직접 설정 열림) + 예시 문구 가로 스크롤 */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 text-xs">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 text-xs">
             <button
               type="button"
               onClick={() => setShowFilters((v) => !v)}
