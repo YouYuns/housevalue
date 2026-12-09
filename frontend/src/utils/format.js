@@ -67,30 +67,24 @@ export function formatMoney(manwon) {
 
 export function toApproxPyeong(areaType) {
   if (!areaType) return null
-  if (areaType <= 44) return 17
-  if (areaType <= 54) return 20
-  if (areaType <= 67) return 24
-  if (areaType <= 78) return 30
-  if (areaType <= 94) return 33
-  if (areaType <= 109) return 40
-  return 45
+  // 한국 아파트 평균 전용률(~75%) 기준 공급 평형 환산 (예: 41㎡→17평, 44㎡→18평, 49㎡→20평, 59㎡→24평, 84㎡→34평)
+  return Math.max(8, Math.round(areaType * 0.4033))
 }
 
 export function formatArea(areaType, unit = 'pyeong') {
   if (!areaType) return ''
   const py = toApproxPyeong(areaType)
-  const pyText = py >= 45 ? '45평+' : `${py}평`
   if (unit === 'sqm') {
-    return `전용 ${areaType}㎡ (약 ${pyText})`
+    return `전용 ${areaType}㎡ (약 ${py}평)`
   }
-  return `${pyText}형 (전용 ${areaType}㎡)`
+  return `${py}평형 (전용 ${areaType}㎡)`
 }
 
 export function formatAreaShort(areaType, unit = 'pyeong') {
   if (!areaType) return ''
   const py = toApproxPyeong(areaType)
   if (unit === 'sqm') return `${areaType}㎡`
-  return py >= 45 ? '45평+' : `${py}평`
+  return `${py}평`
 }
 
 export function toPyeongLabel(areaType, unit = 'pyeong') {

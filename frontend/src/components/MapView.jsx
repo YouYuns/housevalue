@@ -251,18 +251,33 @@ export default function MapView({ complexes, selectedId, onSelect, areaUnit = 'p
 
     const valid = (complexes || []).filter((c) => c.lat != null && c.lng != null)
 
+    // 같은 단지의 여러 평형(예: 1위 20평, 2위 18평)이 겹치지 않도록 미세 오프셋 계산
+    const dupCountMap = new Map()
+    const withCoords = valid.map((c) => {
+      const idx = dupCountMap.get(c.complexId) || 0
+      dupCountMap.set(c.complexId, idx + 1)
+      const lngOffset = idx === 0 ? 0 : (idx % 2 === 1 ? 1 : -1) * Math.ceil(idx / 2) * 0.00038
+      const latOffset = idx === 0 ? 0 : (idx % 2 === 1 ? 0.00014 : -0.00014)
+      return {
+        ...c,
+        pinKey: `${c.complexId}-${c.areaType}`,
+        pinLat: c.lat + latOffset,
+        pinLng: c.lng + lngOffset,
+      }
+    })
+
     if (engineRef.current === 'kakao' && window.kakao?.maps) {
       const maps = window.kakao.maps
       overlaysRef.current.forEach((ov) => ov.setMap(null))
       overlaysRef.current = []
 
-      if (valid.length === 0) return
+      if (withCoords.length === 0) return
 
       const bounds = new maps.LatLngBounds()
-      valid.forEach((c) => {
-        const isSelected = c.complexId === selectedId
+      withCoords.forEach((c) => {
+        const isSelected = c.pinKey === selectedId
         const isTop3 = c.rank <= 3
-        const pos = new maps.LatLng(c.lat, c.lng)
+        const pos = new maps.LatLng(c.pinLat, c.pinLng)
         const baseZ = isSelected ? 200 : isTop3 ? 40 - c.rank : 20 - c.rank
 
         const wrapper = document.createElement('div')
@@ -280,7 +295,7 @@ export default function MapView({ complexes, selectedId, onSelect, areaUnit = 'p
         wrapper.addEventListener('mouseleave', () => overlay.setZIndex(baseZ))
         wrapper.addEventListener('click', (e) => {
           e.stopPropagation()
-          onSelect(c.complexId)
+          onSelect(c.pinKey)
         })
 
         overlay.setMap(map)
@@ -299,11 +314,11 @@ export default function MapView({ complexes, selectedId, onSelect, areaUnit = 'p
       overlaysRef.current.forEach((m) => m.remove())
       overlaysRef.current = []
 
-      if (valid.length === 0) return
+      if (withCoords.length === 0) return
 
       const bounds = []
-      valid.forEach((c) => {
-        const isSelected = c.complexId === selectedId
+      withCoords.forEach((c) => {
+        const isSelected = c.pinKey === selectedId
         const isTop3 = c.rank <= 3
 
         const icon = L.divIcon({
@@ -312,15 +327,15 @@ export default function MapView({ complexes, selectedId, onSelect, areaUnit = 'p
           iconSize: [0, 0],
         })
 
-        const marker = L.marker([c.lat, c.lng], {
+        const marker = L.marker([c.pinLat, c.pinLng], {
           icon,
           zIndexOffset: isSelected ? 1000 : isTop3 ? 200 - c.rank * 10 : 50 - c.rank,
         })
           .addTo(map)
-          .on('click', () => onSelect(c.complexId))
+          .on('click', () => onSelect(c.pinKey))
 
         overlaysRef.current.push(marker)
-        bounds.push([c.lat, c.lng])
+        bounds.push([c.pinLat, c.pinLng])
       })
 
       if (bounds.length > 0 && !selectedId && !hasUserLocationRef.current) {
@@ -333,7 +348,7 @@ export default function MapView({ complexes, selectedId, onSelect, areaUnit = 'p
   useEffect(() => {
     const map = mapRef.current
     if (!map || !mapReady || !selectedId) return
-    const target = (complexes || []).find((c) => c.complexId === selectedId)
+    const target = (complexes || []).find((c) => `${c.complexId}-${c.areaType}` === selectedId)
     if (!target || target.lat == null || target.lng == null) return
 
     if (engineRef.current === 'kakao' && window.kakao?.maps) {

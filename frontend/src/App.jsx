@@ -155,7 +155,8 @@ export default function App() {
 
   const budget = result?.budget
   const complexes = result?.topComplexes || []
-  const selectedComplex = complexes.find((c) => c.complexId === selectedId) || null
+  const selectedComplex =
+    complexes.find((c) => `${c.complexId}-${c.areaType}` === selectedId) || null
 
   // 선택된 단지의 부가 정보(공시가격/재산세 · 카카오 인프라 · 네이버 뉴스) 지연 로딩
   useEffect(() => {
@@ -590,21 +591,24 @@ export default function App() {
               </div>
             )}
 
-            {complexes.map((c) => (
-              <ComplexCard
-                key={`${c.complexId}-${c.areaType}`}
-                complex={c}
-                isSelected={c.complexId === selectedId}
-                areaUnit={areaUnit}
-                onSelect={() => {
-                  setSelectedId(c.complexId)
-                  setMobileTab('MAP')
-                }}
-                publicPrice={publicPriceMap[`${c.complexId}-${c.areaType}`]}
-                infra={infraMap[c.complexId]}
-                news={newsMap[c.complexId]}
-              />
-            ))}
+            {complexes.map((c) => {
+              const itemKey = `${c.complexId}-${c.areaType}`
+              return (
+                <ComplexCard
+                  key={itemKey}
+                  complex={c}
+                  isSelected={itemKey === selectedId}
+                  areaUnit={areaUnit}
+                  onSelect={() => {
+                    setSelectedId(itemKey)
+                    setMobileTab('MAP')
+                  }}
+                  publicPrice={publicPriceMap[itemKey]}
+                  infra={infraMap[c.complexId]}
+                  news={newsMap[c.complexId]}
+                />
+              )
+            })}
           </div>
         </section>
       </div>

@@ -35,12 +35,12 @@ public class RecommendationService {
         long minPrice = Math.round(ceiling * 0.55);
         long maxPrice = Math.round(ceiling * 1.05);
 
-        // 기본 추천: 10평대(39㎡) ~ 30평대(84㎡) 아파트
-        int areaMin = 35;
+        // 기본 추천: 10평대(25㎡~) ~ 30평대(94㎡) 아파트
+        int areaMin = 25;
         int areaMax = 94;
         String af = req.getAreaFilter();
         if ("39".equals(af) || "45".equals(af)) {
-            areaMin = 30;
+            areaMin = 20;
             areaMax = 44;
         } else if ("49".equals(af)) {
             areaMin = 45;
@@ -63,7 +63,7 @@ public class RecommendationService {
         }
         // 신생아·특례대출은 전용 85㎡ 이하 주택 대상
         if (req.isPolicyLoanEligible() && !"101+".equals(af)) {
-            areaMax = Math.min(areaMax, 84);
+            areaMax = Math.min(areaMax, 85);
         }
 
         String sggPrefix = (req.getRegionPrefix() != null && !req.getRegionPrefix().isBlank())
@@ -105,14 +105,14 @@ public class RecommendationService {
         }
         if (dbRows.size() < 5) {
             dbRows = scoreRepository.findRankedTopComplexes(
-                    0L, maxPrice, 35, 9999, sggPrefix,
+                    0L, maxPrice, 20, 9999, sggPrefix,
                     0, 0, 0.0, 0, false,
                     wPrice, wLocation, wProduct, wDefense, wInfra, 10
             );
         }
         if (dbRows.size() < 5 && !"%".equals(sggPrefix)) {
             dbRows = scoreRepository.findRankedTopComplexes(
-                    0L, maxPrice, 35, 9999, "%",
+                    0L, maxPrice, 20, 9999, "%",
                     0, 0, 0.0, 0, false,
                     wPrice, wLocation, wProduct, wDefense, wInfra, 10
             );

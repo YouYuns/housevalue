@@ -21,48 +21,16 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
     @Modifying
     @Query(value = """
             UPDATE apt_trade_history
-            SET area_type = CASE
-                WHEN exclu_use_ar < 45 THEN 39
-                WHEN exclu_use_ar < 55 THEN 49
-                WHEN exclu_use_ar < 68 THEN 59
-                WHEN exclu_use_ar < 79 THEN 74
-                WHEN exclu_use_ar < 95 THEN 84
-                WHEN exclu_use_ar < 110 THEN 101
-                ELSE 114
-            END
-            WHERE area_type <> CASE
-                WHEN exclu_use_ar < 45 THEN 39
-                WHEN exclu_use_ar < 55 THEN 49
-                WHEN exclu_use_ar < 68 THEN 59
-                WHEN exclu_use_ar < 79 THEN 74
-                WHEN exclu_use_ar < 95 THEN 84
-                WHEN exclu_use_ar < 110 THEN 101
-                ELSE 114
-            END
+            SET area_type = GREATEST(10, FLOOR(exclu_use_ar))
+            WHERE area_type <> GREATEST(10, FLOOR(exclu_use_ar))
             """, nativeQuery = true)
     int reclassifyTradeAreaTypes();
 
     @Modifying
     @Query(value = """
             UPDATE apt_rent_history
-            SET area_type = CASE
-                WHEN exclu_use_ar < 45 THEN 39
-                WHEN exclu_use_ar < 55 THEN 49
-                WHEN exclu_use_ar < 68 THEN 59
-                WHEN exclu_use_ar < 79 THEN 74
-                WHEN exclu_use_ar < 95 THEN 84
-                WHEN exclu_use_ar < 110 THEN 101
-                ELSE 114
-            END
-            WHERE area_type <> CASE
-                WHEN exclu_use_ar < 45 THEN 39
-                WHEN exclu_use_ar < 55 THEN 49
-                WHEN exclu_use_ar < 68 THEN 59
-                WHEN exclu_use_ar < 79 THEN 74
-                WHEN exclu_use_ar < 95 THEN 84
-                WHEN exclu_use_ar < 110 THEN 101
-                ELSE 114
-            END
+            SET area_type = GREATEST(10, FLOOR(exclu_use_ar))
+            WHERE area_type <> GREATEST(10, FLOOR(exclu_use_ar))
             """, nativeQuery = true)
     int reclassifyRentAreaTypes();
 

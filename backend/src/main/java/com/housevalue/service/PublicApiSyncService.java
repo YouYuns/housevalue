@@ -773,13 +773,8 @@ public class PublicApiSyncService {
     }
 
     private short toAreaBucket(double excluUseAr) {
-        if (excluUseAr < 45) return 39;   // 10평대 (약 16~18평)
-        if (excluUseAr < 55) return 49;   // 20평형 (약 20~22평)
-        if (excluUseAr < 68) return 59;   // 24~25평형 (국민소형)
-        if (excluUseAr < 79) return 74;   // 29~30평형
-        if (excluUseAr < 95) return 84;   // 33~34평형 (국민평형)
-        if (excluUseAr < 110) return 101; // 40평형
-        return 114;                       // 45평형+
+        // 실제 전용면적 정수(㎡) 기준으로 평형 세분화 (예: 41㎡=17평, 44㎡=18평, 49㎡=20평, 59㎡=24평, 84㎡=34평)
+        return (short) Math.max(10, Math.floor(excluUseAr));
     }
 
     private String sha256(String input) {
