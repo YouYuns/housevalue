@@ -143,7 +143,7 @@ public class AutoSyncScheduler {
 
         try {
             YearMonth now = YearMonth.now(ZoneId.of("Asia/Seoul"));
-            int months = Math.max(1, Math.min(monthsBack, 6));
+            int months = Math.max(1, Math.min(monthsBack, 12));
 
             for (int m = 0; m < months; m++) {
                 String ymd = now.minusMonths(m).format(YM_FMT);
@@ -166,6 +166,13 @@ public class AutoSyncScheduler {
                     } catch (Exception e) {
                         log.warn("[AutoSync] 전월세 동기화 실패 sgg={}, ymd={}: {}", sgg, ymd, e.getMessage());
                     }
+                }
+                // 2개월 수집마다 중간 좌표·거리·스코어 반영 (사용자가 기다리지 않고 실시간 증가 확인)
+                if ((m + 1) % 2 == 0) {
+                    var midGeo = syncService.geocodeMissingComplexes(250);
+                    totalGeocoded += midGeo.inserted();
+                    syncService.refreshPoiDistances();
+                    scoreRows = syncService.recalculateScores();
                 }
             }
 

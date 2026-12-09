@@ -173,10 +173,11 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
                 SELECT
                     t.complex_id,
                     t.area_type,
-                    -- 최근 90일 거래가 있으면 최신 시세 우선, 없으면 180일 평균
+                    -- 최근 90일 우선 -> 180일 -> 365일(1년) 평균 순으로 최신 시세 반영
                     COALESCE(
                         ROUND(AVG(t.deal_amount) FILTER (WHERE t.deal_date >= CURRENT_DATE - INTERVAL '90 days'))::BIGINT,
-                        ROUND(AVG(t.deal_amount) FILTER (WHERE t.deal_date >= CURRENT_DATE - INTERVAL '180 days'))::BIGINT
+                        ROUND(AVG(t.deal_amount) FILTER (WHERE t.deal_date >= CURRENT_DATE - INTERVAL '180 days'))::BIGINT,
+                        ROUND(AVG(t.deal_amount) FILTER (WHERE t.deal_date >= CURRENT_DATE - INTERVAL '365 days'))::BIGINT
                     ) AS recent_avg_price,
                     MAX(t.deal_amount) FILTER (WHERE t.deal_date >= CURRENT_DATE - INTERVAL '5 years')::BIGINT AS peak_price_5y,
                     COUNT(*) FILTER (WHERE t.deal_date >= CURRENT_DATE - INTERVAL '180 days')::INT AS trade_count_6m
@@ -185,7 +186,8 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
                 GROUP BY t.complex_id, t.area_type
                 HAVING COALESCE(
                     ROUND(AVG(t.deal_amount) FILTER (WHERE t.deal_date >= CURRENT_DATE - INTERVAL '90 days'))::BIGINT,
-                    ROUND(AVG(t.deal_amount) FILTER (WHERE t.deal_date >= CURRENT_DATE - INTERVAL '180 days'))::BIGINT
+                    ROUND(AVG(t.deal_amount) FILTER (WHERE t.deal_date >= CURRENT_DATE - INTERVAL '180 days'))::BIGINT,
+                    ROUND(AVG(t.deal_amount) FILTER (WHERE t.deal_date >= CURRENT_DATE - INTERVAL '365 days'))::BIGINT
                 ) IS NOT NULL
             ),
             rent_agg AS (
