@@ -28,6 +28,38 @@ public interface AptComplexRepository extends JpaRepository<AptComplex, Long> {
     @Query(value = "SELECT id FROM apt_complex WHERE location IS NULL LIMIT :limit", nativeQuery = true)
     List<Long> findIdsWithoutLocation(@Param("limit") int limit);
 
+    interface ComplexCoordRow {
+        Long getId();
+        Double getLat();
+        Double getLng();
+    }
+
+    @Query(value = """
+            SELECT id, ST_Y(location) AS lat, ST_X(location) AS lng
+            FROM apt_complex
+            WHERE location IS NOT NULL
+              AND academy_count_1km IS NULL
+            ORDER BY COALESCE(total_households, 0) DESC, id ASC
+            LIMIT :limit
+            """, nativeQuery = true)
+    List<ComplexCoordRow> findCoordsMissingInfra(@Param("limit") int limit);
+
+    @Modifying
+    @Query(value = """
+            UPDATE apt_complex
+            SET mart_count_1km = :mart,
+                hospital_count_1km = :hospital,
+                academy_count_1km = :academy,
+                updated_at = NOW()
+            WHERE id = :id
+            """, nativeQuery = true)
+    void updateInfraCounts(
+            @Param("id") Long id,
+            @Param("mart") int mart,
+            @Param("hospital") int hospital,
+            @Param("academy") int academy
+    );
+
     @Modifying
     @Query(value = """
             WITH nearest AS (

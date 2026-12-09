@@ -1,6 +1,7 @@
 package com.housevalue.controller;
 
 import com.housevalue.service.AutoSyncScheduler;
+import com.housevalue.service.KakaoInfraService;
 import com.housevalue.service.PolicyRefreshService;
 import com.housevalue.service.PublicApiSyncService;
 import com.housevalue.service.PublicApiSyncService.SyncResult;
@@ -17,6 +18,7 @@ public class AdminSyncController {
     private final PublicApiSyncService syncService;
     private final AutoSyncScheduler autoSyncScheduler;
     private final PolicyRefreshService policyRefreshService;
+    private final KakaoInfraService kakaoInfraService;
 
     /** 예: POST /api/admin/sync/trades?sggCd=11680&dealYmd=202610 */
     @PostMapping("/trades")
@@ -68,6 +70,14 @@ public class AdminSyncController {
             @RequestParam(defaultValue = "40") int limit
     ) {
         SyncResult res = syncService.syncAptMetaBySgg(sggCd, limit);
+        syncService.recalculateScores();
+        return res;
+    }
+
+    /** 카카오 로컬 상권·학원가(대형마트·병원·학원) DB 일괄 동기화 + 스코어 재계산 */
+    @PostMapping("/infra")
+    public Map<String, Object> syncInfra(@RequestParam(defaultValue = "100") int limit) {
+        Map<String, Object> res = kakaoInfraService.syncMissingInfraCounts(limit);
         syncService.recalculateScores();
         return res;
     }

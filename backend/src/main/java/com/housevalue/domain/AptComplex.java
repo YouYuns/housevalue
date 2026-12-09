@@ -67,6 +67,15 @@ public class AptComplex {
     @Column(name = "nearest_elem_dist_m")
     private Integer nearestElemDistM;
 
+    @Column(name = "mart_count_1km")
+    private Integer martCount1km;
+
+    @Column(name = "hospital_count_1km")
+    private Integer hospitalCount1km;
+
+    @Column(name = "academy_count_1km")
+    private Integer academyCount1km;
+
     @Column(name = "created_at")
     private LocalDateTime createdAt;
 

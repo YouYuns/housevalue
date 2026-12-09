@@ -518,13 +518,30 @@ public class PublicApiSyncService {
                     kaptCode = nameToKapt.get(norm);
                 }
                 if (kaptCode == null && !dong.isBlank()) {
+                    String dongStem = dong.replaceAll("(동|가|로)$", "");
+                    String strippedNorm = dongStem.length() >= 2 ? norm.replace(dongStem, "") : norm;
                     for (var entry : dongNameToKapt.entrySet()) {
                         if (entry.getKey().startsWith(dong + "|")) {
                             String candidateName = entry.getKey().substring(dong.length() + 1);
-                            if (candidateName.contains(norm) || norm.contains(candidateName)) {
+                            String strippedCand = dongStem.length() >= 2 ? candidateName.replace(dongStem, "") : candidateName;
+                            if (candidateName.contains(norm) || norm.contains(candidateName)
+                                    || (!strippedNorm.isBlank() && !strippedCand.isBlank()
+                                    && (strippedCand.equals(strippedNorm)
+                                        || (strippedNorm.length() >= 2 && strippedCand.contains(strippedNorm))
+                                        || (strippedCand.length() >= 2 && strippedNorm.contains(strippedCand))))) {
                                 kaptCode = entry.getValue();
                                 break;
                             }
+                        }
+                    }
+                }
+                if (kaptCode == null && norm.length() >= 3) {
+                    // 어순 바뀜 매칭 (예: 포레나노원 <-> 노원포레나)
+                    for (var entry : nameToKapt.entrySet()) {
+                        String cand = entry.getKey();
+                        if (cand.length() == norm.length() && sameKoreanChars(norm, cand)) {
+                            kaptCode = entry.getValue();
+                            break;
                         }
                     }
                 }
@@ -588,9 +605,23 @@ public class PublicApiSyncService {
     private String normalizeAptName(String name) {
         if (name == null) return "";
         return name.replaceAll("\\s+", "")
-                .replace("아파트", "")
                 .replaceAll("\\(.*?\\)", "")
+                .replace("아파트", "")
+                .replace("단지", "")
+                .replace("고층", "")
+                .replace("저층", "")
+                .replace("타운", "")
+                .replace("마을", "")
+                .replaceAll("(\\d+)차$", "$1")
                 .trim();
+    }
+
+    private boolean sameKoreanChars(String a, String b) {
+        char[] ca = a.toCharArray();
+        char[] cb = b.toCharArray();
+        java.util.Arrays.sort(ca);
+        java.util.Arrays.sort(cb);
+        return java.util.Arrays.equals(ca, cb);
     }
 
     private int parseIntSafe(String s) {

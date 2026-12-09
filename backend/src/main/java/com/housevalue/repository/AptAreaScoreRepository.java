@@ -216,6 +216,10 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
                         ROUND(AVG(t.deal_amount) FILTER (WHERE t.deal_date >= CURRENT_DATE - INTERVAL '180 days'))::BIGINT,
                         ROUND(AVG(t.deal_amount) FILTER (WHERE t.deal_date >= CURRENT_DATE - INTERVAL '365 days'))::BIGINT
                     ) AS recent_avg_price,
+                    ROUND(AVG(t.deal_amount) FILTER (
+                        WHERE t.deal_date >= CURRENT_DATE - INTERVAL '18 months'
+                          AND t.deal_date < CURRENT_DATE - INTERVAL '6 months'
+                    ))::BIGINT AS prev_year_avg_price,
                     MAX(t.deal_amount) FILTER (WHERE t.deal_date >= CURRENT_DATE - INTERVAL '5 years')::BIGINT AS peak_price_5y,
                     COUNT(*) FILTER (WHERE t.deal_date >= CURRENT_DATE - INTERVAL '180 days')::INT AS trade_count_6m
                 FROM apt_trade_history t
@@ -257,8 +261,9 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
                             ST_Distance(c.location::geography, ST_SetSRID(ST_MakePoint(127.1112, 37.3948), 4326)::geography)
                         )
                     ELSE NULL END AS job_dist_m,
-                    -- 반경 1km 이내 중·고등학교 수 (학군 밀집도)
+                    -- 반경 1km 이내 중·고등학교 수 및 명문 학군 퀄리티 학교 수
                     COALESCE(sch.mid_high_cnt, 0) AS mid_high_cnt,
+                    COALESCE(sch.quality_school_cnt, 0) AS quality_school_cnt,
                     -- 반경 500m 이내 주요 도시공원(공세권) 개수
                     COALESCE(pk.park_cnt, 0) AS park_cnt
                 FROM apt_complex c
@@ -277,7 +282,9 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
                       AND ST_DWithin(c.location::geography, p.location::geography, 800)
                 ) sl ON TRUE
                 LEFT JOIN LATERAL (
-                    SELECT COUNT(*)::INT AS mid_high_cnt
+                    SELECT
+                        COUNT(*)::INT AS mid_high_cnt,
+                        COUNT(*) FILTER (WHERE COALESCE(p.quality_score, 0) >= 85)::INT AS quality_school_cnt
                     FROM poi_place p
                     WHERE p.category IN ('MID_SCHOOL', 'HIGH_SCHOOL')
                       AND c.location IS NOT NULL
@@ -308,11 +315,23 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
                     ELSE NULL
                 END AS jeonse_ratio,
                 ta.trade_count_6m,
-                -- 1) 저평가 점수 (5년 전고점 대비 하락률 연속 반영, 45~100)
-                LEAST(100, GREATEST(45, 55 + COALESCE(
-                    CASE WHEN ta.peak_price_5y > 0 THEN ((ta.peak_price_5y - ta.recent_avg_price)::NUMERIC / ta.peak_price_5y) * 180 ELSE 0 END,
-                    0
-                )))::NUMERIC(5,2) AS score_price,
+                -- 1) 저평가 + 시세 반등 모멘텀 (5년 전고점 하락률 + 최근 1년 대비 반등 추세, 45~100)
+                LEAST(100, GREATEST(45,
+                    55 +
+                    COALESCE(
+                        CASE WHEN ta.peak_price_5y > 0 THEN ((ta.peak_price_5y - ta.recent_avg_price)::NUMERIC / ta.peak_price_5y) * 175 ELSE 0 END,
+                        0
+                    ) +
+                    (CASE
+                        WHEN ta.prev_year_avg_price IS NOT NULL AND ta.prev_year_avg_price > 0
+                             AND ta.recent_avg_price > ta.prev_year_avg_price
+                        THEN LEAST(8, ((ta.recent_avg_price - ta.prev_year_avg_price)::NUMERIC / ta.prev_year_avg_price) * 80)
+                        WHEN ta.prev_year_avg_price IS NOT NULL AND ta.prev_year_avg_price > 0
+                             AND ((ta.recent_avg_price - ta.prev_year_avg_price)::NUMERIC / ta.prev_year_avg_price) < -0.05
+                        THEN -4
+                        ELSE 0
+                    END)
+                ))::NUMERIC(5,2) AS score_price,
                 -- 2) 입지·역세권(연속) + 환승역 다중노선 + GTX/철도 호재(연속) + 4대 업무지구(연속) (0~100)
                 LEAST(100, GREATEST(40,
                     GREATEST(18, 52 - (COALESCE(c.nearest_subway_dist_m, 950)::NUMERIC / 1000.0) * 28) +
@@ -333,57 +352,72 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
                         ELSE 4
                     END)
                 ))::NUMERIC(5,2) AS score_location,
-                -- 3) 상품성 + 대단지 규모 + 연식 U자형/재건축 사업성 + 주차 + 지역 대장주 시세 위상 (0~100)
+                -- 3) 상품성 + 대단지 규모 + 연식 U자형/재건축 용적률 + 주차 + 지역 대장주 위상 + 1군 브랜드 (0~100)
                 LEAST(100, GREATEST(40,
                     (CASE
-                        WHEN COALESCE(c.total_households, 0) >= 3000 THEN 34
-                        WHEN COALESCE(c.total_households, 0) >= 2000 THEN 31
-                        WHEN COALESCE(c.total_households, 0) >= 1500 THEN 28
-                        WHEN COALESCE(c.total_households, 0) >= 1000 THEN 25
-                        WHEN COALESCE(c.total_households, 0) >= 500 THEN 19
-                        WHEN COALESCE(c.total_households, 0) >= 300 THEN 14
+                        WHEN COALESCE(c.total_households, 0) >= 3000 THEN 32
+                        WHEN COALESCE(c.total_households, 0) >= 2000 THEN 29
+                        WHEN COALESCE(c.total_households, 0) >= 1500 THEN 26
+                        WHEN COALESCE(c.total_households, 0) >= 1000 THEN 23
+                        WHEN COALESCE(c.total_households, 0) >= 500 THEN 18
+                        WHEN COALESCE(c.total_households, 0) >= 300 THEN 13
                         ELSE 8
                     END) +
                     (CASE
-                        WHEN c.build_year IS NULL THEN 18
-                        WHEN EXTRACT(YEAR FROM CURRENT_DATE) - c.build_year <= 5 THEN 32
-                        WHEN EXTRACT(YEAR FROM CURRENT_DATE) - c.build_year <= 10 THEN 29
-                        WHEN EXTRACT(YEAR FROM CURRENT_DATE) - c.build_year <= 15 THEN 23
-                        WHEN EXTRACT(YEAR FROM CURRENT_DATE) - c.build_year >= 30 AND COALESCE(c.far, 200) <= 180 THEN 31
-                        WHEN EXTRACT(YEAR FROM CURRENT_DATE) - c.build_year >= 30 AND COALESCE(c.far, 200) <= 220 THEN 27
-                        WHEN EXTRACT(YEAR FROM CURRENT_DATE) - c.build_year >= 30 THEN 22
-                        ELSE 16
+                        WHEN c.build_year IS NULL THEN 17
+                        WHEN EXTRACT(YEAR FROM CURRENT_DATE) - c.build_year <= 5 THEN 30
+                        WHEN EXTRACT(YEAR FROM CURRENT_DATE) - c.build_year <= 10 THEN 27
+                        WHEN EXTRACT(YEAR FROM CURRENT_DATE) - c.build_year <= 15 THEN 22
+                        WHEN EXTRACT(YEAR FROM CURRENT_DATE) - c.build_year >= 30 AND COALESCE(c.far, 200) <= 180 THEN 29
+                        WHEN EXTRACT(YEAR FROM CURRENT_DATE) - c.build_year >= 30 AND COALESCE(c.far, 200) <= 220 THEN 25
+                        WHEN EXTRACT(YEAR FROM CURRENT_DATE) - c.build_year >= 30 THEN 20
+                        ELSE 15
                     END) +
-                    LEAST(16, GREATEST(4, COALESCE(c.parking_per_household, 0.7) * 10)) +
+                    LEAST(14, GREATEST(4, COALESCE(c.parking_per_household, 0.7) * 9)) +
                     LEAST(18, GREATEST(4,
                         ROUND(
                             (COALESCE((ta.recent_avg_price::NUMERIC / NULLIF(ta.area_type, 0)) / NULLIF(sp.sgg_avg_ppsm, 0), 1.0) - 0.70) * 35
                         )
-                    ))
+                    )) +
+                    (CASE
+                        WHEN c.apt_name ~* '(래미안|자이|힐스테이트|디에이치|아크로|롯데캐슬|푸르지오|e편한세상|이편한세상|아이파크|더샵|포레나|르엘|오티에르|써밋|센트레빌|스위첸|sk뷰|위브)'
+                        THEN 6
+                        ELSE 0
+                    END)
                 ))::NUMERIC(5,2) AS score_product,
-                -- 4) 하락 방어력·환금성 (전세가율 + 6개월 거래 회전율 + 대단지 유동성, 0~100)
-                LEAST(100, GREATEST(40,
+                -- 4) 하락 방어력·환금성 (전세가율 + 거래 회전율 + 대단지 유동성 + 향후 입주물량 공급리스크, 0~100)
+                LEAST(100, GREATEST(35,
                     (CASE
                         WHEN ra.recent_jeonse_avg IS NOT NULL AND ta.recent_avg_price > 0
-                        THEN LEAST(60, (ra.recent_jeonse_avg::NUMERIC / ta.recent_avg_price) * 85)
-                        ELSE 44
+                        THEN LEAST(56, (ra.recent_jeonse_avg::NUMERIC / ta.recent_avg_price) * 82)
+                        ELSE 42
                     END) +
-                    LEAST(40, ta.trade_count_6m * 4 + CASE WHEN COALESCE(c.total_households, 0) >= 1000 THEN 8 ELSE 0 END)
+                    LEAST(38, ta.trade_count_6m * 4 + CASE WHEN COALESCE(c.total_households, 0) >= 1000 THEN 8 ELSE 0 END) +
+                    COALESCE(so.defense_bonus, 0)
                 ))::NUMERIC(5,2) AS score_defense,
-                -- 5) 생활 인프라 + 초품아(연속) + 중·고 학군 밀집도 + 공세권(다중공원) (0~100)
+                -- 5) 생활 인프라 + 초품아(연속) + 명문학군 퀄리티 + 공세권 + 카카오 상권·학원가 (0~100)
                 LEAST(100, GREATEST(45,
-                    GREATEST(35, 68 - (COALESCE(c.nearest_elem_dist_m, 750)::NUMERIC / 1000.0) * 32) +
-                    LEAST(18, ca.mid_high_cnt * 3) +
+                    GREATEST(26, 52 - (COALESCE(c.nearest_elem_dist_m, 750)::NUMERIC / 1000.0) * 26) +
+                    LEAST(14, ca.mid_high_cnt * 2.5) +
+                    (CASE WHEN ca.quality_school_cnt >= 1 THEN 6 ELSE 0 END) +
                     (CASE
-                        WHEN ca.park_cnt >= 2 THEN 14
-                        WHEN ca.park_cnt = 1 THEN 10
+                        WHEN ca.park_cnt >= 2 THEN 12
+                        WHEN ca.park_cnt = 1 THEN 8
                         ELSE 0
+                    END) +
+                    (CASE
+                        WHEN c.academy_count_1km IS NULL THEN 7
+                        ELSE
+                            (CASE WHEN COALESCE(c.mart_count_1km, 0) >= 1 THEN 4 ELSE 0 END) +
+                            (CASE WHEN COALESCE(c.hospital_count_1km, 0) >= 5 THEN 4 WHEN COALESCE(c.hospital_count_1km, 0) >= 1 THEN 2 ELSE 0 END) +
+                            (CASE WHEN c.academy_count_1km >= 30 THEN 8 WHEN c.academy_count_1km >= 15 THEN 5 WHEN c.academy_count_1km >= 5 THEN 3 ELSE 1 END)
                     END)
                 ))::NUMERIC(5,2) AS score_infra,
                 NOW()
             FROM trade_agg ta
             JOIN apt_complex c ON c.id = ta.complex_id
             LEFT JOIN sgg_price_agg sp ON sp.sgg_cd = c.sgg_cd
+            LEFT JOIN sgg_supply_outlook so ON so.sgg_cd = c.sgg_cd
             LEFT JOIN rent_agg ra ON ra.complex_id = ta.complex_id AND ra.area_type = ta.area_type
             LEFT JOIN catalyst_agg ca ON ca.complex_id = ta.complex_id
             ON CONFLICT (complex_id, area_type) DO UPDATE SET
