@@ -60,7 +60,8 @@ const REGION_OPTIONS = [
 ]
 
 const AREA_OPTIONS = [
-  { value: 'ALL', label: '전체 평형' },
+  { value: 'ALL', label: '10~30평대' },
+  { value: '45', label: '10평대' },
   { value: '59', label: '20평대' },
   { value: '84', label: '30평대' },
   { value: '101+', label: '40평대+' },

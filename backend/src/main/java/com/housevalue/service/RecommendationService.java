@@ -35,10 +35,13 @@ public class RecommendationService {
         long minPrice = Math.round(ceiling * 0.55);
         long maxPrice = Math.round(ceiling * 1.05);
 
-        // 기본 추천에서 초소형 원룸·도시형생활주택(전용 50㎡ 미만, area_type=45) 제외
-        int areaMin = 59;
-        int areaMax = 9999;
-        if ("59".equals(req.getAreaFilter())) {
+        // 기본 추천: 10평대(45㎡) ~ 30평대(84㎡) 아파트
+        int areaMin = 45;
+        int areaMax = 92;
+        if ("45".equals(req.getAreaFilter())) {
+            areaMin = 45;
+            areaMax = 50;
+        } else if ("59".equals(req.getAreaFilter())) {
             areaMin = 59;
             areaMax = 65;
         } else if ("84".equals(req.getAreaFilter())) {
@@ -46,6 +49,7 @@ public class RecommendationService {
             areaMax = 92;
         } else if ("101+".equals(req.getAreaFilter())) {
             areaMin = 95;
+            areaMax = 9999;
         }
         // 신생아·특례대출은 전용 85㎡ 이하 주택 대상
         if (req.isPolicyLoanEligible() && !"101+".equals(req.getAreaFilter())) {

@@ -86,7 +86,10 @@ public class ChatParseService {
         }
 
         // 6. 평형 파싱
-        if (msg.contains("20평") || msg.contains("59")) {
+        if (msg.contains("10평") || msg.contains("45")) {
+            req.setAreaFilter("45");
+            changes.add("평형: 10평대");
+        } else if (msg.contains("20평") || msg.contains("59")) {
             req.setAreaFilter("59");
             changes.add("평형: 20평대");
         } else if (msg.contains("30평") || msg.contains("84") || msg.contains("국평")) {
@@ -138,7 +141,7 @@ public class ChatParseService {
                     "- 언급하지 않은 금액/소득/저축은 현재값 유지.\n" +
                     "- 'N년 뒤/후'를 명시하지 않으면 yearsLater는 반드시 0(현재 기준).\n" +
                     "- regionPrefix: 서울='11', 경기='41', 인천='28', 수도권 전체=''.\n" +
-                    "- areaFilter: 20평대='59', 30평대='84', 40평대+='101+', 전체='ALL'.\n" +
+                    "- areaFilter: 10평대='45', 20평대='59', 30평대='84', 40평대+='101+', 전체='ALL'.\n" +
                     "- mode: 실거주='RESIDENCE', 투자/상승='INVESTMENT'.\n" +
                     "- 신생아 특례/신혼/디딤돌/정책대출 언급 시 policyLoanEligible=true.\n" +
                     "- assistantReply: 변경된 조건을 친근한 한국어 1문장으로 요약.\n" +
