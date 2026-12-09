@@ -75,6 +75,7 @@ public class AutoSyncScheduler {
 
     private final PublicApiSyncService syncService;
     private final KakaoInfraService kakaoInfraService;
+    private final NewsCatalystScoringService newsCatalystScoringService;
     private final HouseValueProperties props;
     private final AptComplexRepository complexRepository;
     private final AptAreaScoreRepository scoreRepository;
@@ -273,12 +274,17 @@ public class AutoSyncScheduler {
                 }
             }
 
-            // 지하철역 & 초등학교 PostGIS 거리 갱신 + 카카오 상권·학원가 인프라 보강
+            // 지하철역 & 초등학교 PostGIS 거리 갱신 + 카카오 상권·학원가 + AI 실시간 뉴스 호재 보강
             syncService.refreshPoiDistances();
             try {
                 kakaoInfraService.syncMissingInfraCounts(120);
             } catch (Exception e) {
                 log.warn("[AutoSync] 카카오 상권·학원가 보강 실패: {}", e.getMessage());
+            }
+            try {
+                newsCatalystScoringService.syncDongNewsCatalysts(25);
+            } catch (Exception e) {
+                log.warn("[AutoSync] AI 실시간 뉴스 호재 보강 실패: {}", e.getMessage());
             }
 
             // 5대 스코어 재계산

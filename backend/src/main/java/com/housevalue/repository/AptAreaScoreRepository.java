@@ -65,6 +65,7 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
         String getNearestParkName();
         Integer getNearestParkDistM();
         Integer getSubwayLineCount();
+        String getAiCatalystTags();
         String getLatestDealYm();
         Short getAreaType();
         Long getRecentAvgPrice();
@@ -104,6 +105,7 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
                 pk.name AS nearestParkName,
                 pk.dist_m AS nearestParkDistM,
                 COALESCE(sl.line_cnt, 0) AS subwayLineCount,
+                c.ai_catalyst_tags AS aiCatalystTags,
                 ld.latest_deal_ym AS latestDealYm,
                 s.area_type AS areaType,
                 s.recent_avg_price AS recentAvgPrice,
@@ -332,23 +334,28 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
                         ELSE 0
                     END)
                 ))::NUMERIC(5,2) AS score_price,
-                -- 2) 입지·역세권(연속) + 환승역 다중노선 + GTX/철도 호재(연속) + 4대 업무지구(연속) (0~100)
+                -- 2) 입지·초역세권(450m 이내 동일 만점) + 환승역 + AI 실시간 뉴스 대형호재(최대 20점) + 광역철도 + 4대 업무지구 (0~100)
                 LEAST(100, GREATEST(40,
-                    GREATEST(18, 52 - (COALESCE(c.nearest_subway_dist_m, 950)::NUMERIC / 1000.0) * 28) +
                     (CASE
-                        WHEN ca.subway_line_cnt >= 3 THEN 18
-                        WHEN ca.subway_line_cnt = 2 THEN 12
+                        WHEN c.nearest_subway_dist_m IS NULL THEN 26
+                        WHEN c.nearest_subway_dist_m <= 450 THEN 44
+                        ELSE GREATEST(16, 44 - ((c.nearest_subway_dist_m - 450)::NUMERIC / 1000.0) * 28)
+                    END) +
+                    (CASE
+                        WHEN ca.subway_line_cnt >= 3 THEN 14
+                        WHEN ca.subway_line_cnt = 2 THEN 10
                         WHEN ca.subway_line_cnt = 1 THEN 3
                         ELSE 0
                     END) +
+                    LEAST(20, GREATEST(0, COALESCE(c.ai_catalyst_score, 8))) +
                     (CASE
                         WHEN ca.rail_dist_m IS NOT NULL AND ca.rail_dist_m <= 2000
-                        THEN GREATEST(0, LEAST(14, (2000 - ca.rail_dist_m)::NUMERIC / 1000.0 * 14))
+                        THEN GREATEST(0, LEAST(8, (2000 - ca.rail_dist_m)::NUMERIC / 1000.0 * 8))
                         ELSE 0
                     END) +
                     (CASE
                         WHEN ca.job_dist_m IS NOT NULL
-                        THEN GREATEST(0, 16 - (ca.job_dist_m::NUMERIC / 20000.0) * 16)
+                        THEN GREATEST(0, 14 - (ca.job_dist_m::NUMERIC / 20000.0) * 14)
                         ELSE 4
                     END)
                 ))::NUMERIC(5,2) AS score_location,
@@ -395,9 +402,13 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
                     LEAST(38, ta.trade_count_6m * 4 + CASE WHEN COALESCE(c.total_households, 0) >= 1000 THEN 8 ELSE 0 END) +
                     COALESCE(so.defense_bonus, 0)
                 ))::NUMERIC(5,2) AS score_defense,
-                -- 5) 생활 인프라 + 초품아(연속) + 명문학군 퀄리티 + 공세권 + 카카오 상권·학원가 (0~100)
+                -- 5) 생활 인프라 + 초품아(450m 이내 동일 만점) + 명문학군 퀄리티 + 공세권 + 카카오 상권·학원가 (0~100)
                 LEAST(100, GREATEST(45,
-                    GREATEST(26, 52 - (COALESCE(c.nearest_elem_dist_m, 750)::NUMERIC / 1000.0) * 26) +
+                    (CASE
+                        WHEN c.nearest_elem_dist_m IS NULL THEN 34
+                        WHEN c.nearest_elem_dist_m <= 450 THEN 52
+                        ELSE GREATEST(26, 52 - ((c.nearest_elem_dist_m - 450)::NUMERIC / 1000.0) * 28)
+                    END) +
                     LEAST(14, ca.mid_high_cnt * 2.5) +
                     (CASE WHEN ca.quality_school_cnt >= 1 THEN 6 ELSE 0 END) +
                     (CASE

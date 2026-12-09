@@ -2,6 +2,7 @@ package com.housevalue.controller;
 
 import com.housevalue.service.AutoSyncScheduler;
 import com.housevalue.service.KakaoInfraService;
+import com.housevalue.service.NewsCatalystScoringService;
 import com.housevalue.service.PolicyRefreshService;
 import com.housevalue.service.PublicApiSyncService;
 import com.housevalue.service.PublicApiSyncService.SyncResult;
@@ -19,6 +20,7 @@ public class AdminSyncController {
     private final AutoSyncScheduler autoSyncScheduler;
     private final PolicyRefreshService policyRefreshService;
     private final KakaoInfraService kakaoInfraService;
+    private final NewsCatalystScoringService newsCatalystScoringService;
 
     /** 예: POST /api/admin/sync/trades?sggCd=11680&dealYmd=202610 */
     @PostMapping("/trades")
@@ -78,6 +80,14 @@ public class AdminSyncController {
     @PostMapping("/infra")
     public Map<String, Object> syncInfra(@RequestParam(defaultValue = "100") int limit) {
         Map<String, Object> res = kakaoInfraService.syncMissingInfraCounts(limit);
+        syncService.recalculateScores();
+        return res;
+    }
+
+    /** 네이버 실시간 뉴스 + Gemini AI로 법정동별 대형 개발 호재 자동 점수화 + 스코어 재계산 */
+    @PostMapping("/news-catalysts")
+    public Map<String, Object> syncNewsCatalysts(@RequestParam(defaultValue = "25") int limit) {
+        Map<String, Object> res = newsCatalystScoringService.syncDongNewsCatalysts(limit);
         syncService.recalculateScores();
         return res;
     }

@@ -216,6 +216,15 @@ public class RecommendationService {
 
     private List<String> buildCatalystTags(RankedComplexRow row, int currentYear) {
         List<String> tags = new ArrayList<>();
+        // 1) 네이버 실시간 뉴스 + Gemini AI가 추출한 지역 대형 개발 호재(바이오시티·아레나·복합개발 등)
+        if (row.getAiCatalystTags() != null && !row.getAiCatalystTags().isBlank()) {
+            for (String t : row.getAiCatalystTags().split(",")) {
+                String clean = t.trim();
+                if (!clean.isBlank() && tags.size() < 2) {
+                    tags.add(clean);
+                }
+            }
+        }
         if (row.getSubwayLineCount() != null) {
             if (row.getSubwayLineCount() >= 3) {
                 tags.add("트리플역세권(" + row.getSubwayLineCount() + "노선)");

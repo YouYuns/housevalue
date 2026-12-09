@@ -25,6 +25,10 @@ public class SchemaInitializer {
             jdbcTemplate.execute("ALTER TABLE apt_complex ADD COLUMN IF NOT EXISTS mart_count_1km INT");
             jdbcTemplate.execute("ALTER TABLE apt_complex ADD COLUMN IF NOT EXISTS hospital_count_1km INT");
             jdbcTemplate.execute("ALTER TABLE apt_complex ADD COLUMN IF NOT EXISTS academy_count_1km INT");
+            jdbcTemplate.execute("ALTER TABLE apt_complex ADD COLUMN IF NOT EXISTS ai_catalyst_score NUMERIC(5,2)");
+            jdbcTemplate.execute("ALTER TABLE apt_complex ADD COLUMN IF NOT EXISTS ai_catalyst_tags TEXT");
+            jdbcTemplate.execute("ALTER TABLE apt_complex ADD COLUMN IF NOT EXISTS ai_catalyst_summary TEXT");
+            jdbcTemplate.execute("ALTER TABLE apt_complex ADD COLUMN IF NOT EXISTS ai_catalyst_updated_at TIMESTAMP");
             jdbcTemplate.execute("ALTER TABLE poi_place ADD COLUMN IF NOT EXISTS quality_score NUMERIC(5,2)");
 
             jdbcTemplate.execute("""
