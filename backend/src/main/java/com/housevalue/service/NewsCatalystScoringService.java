@@ -114,15 +114,17 @@ public class NewsCatalystScoringService {
                         .fromUriString("https://naverapihub.apigw.ntruss.com/search/v1/news")
                         .queryParam("query", q)
                         .queryParam("display", 5)
+                        .queryParam("start", 1)
                         .queryParam("sort", "sim")
+                        .queryParam("format", "json")
                         .build()
                         .encode()
                         .toUri();
 
                 String raw = restClient.get()
                         .uri(uri)
-                        .header("x-ncp-apigw-api-key-id", keyId)
-                        .header("x-ncp-apigw-api-key", key)
+                        .header("X-NCP-APIGW-API-KEY-ID", keyId)
+                        .header("X-NCP-APIGW-API-KEY", key)
                         .retrieve()
                         .body(String.class);
 
