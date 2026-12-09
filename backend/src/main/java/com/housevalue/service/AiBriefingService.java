@@ -9,6 +9,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestClient;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.List;
 import java.util.Map;
@@ -21,6 +23,7 @@ public class AiBriefingService {
     private final RestClient restClient;
     private final HouseValueProperties props;
     private final AptAreaScoreRepository scoreRepository;
+    private final ObjectMapper objectMapper;
     private final java.util.Map<Long, Map<String, Object>> newsCache = new java.util.concurrent.ConcurrentHashMap<>();
 
     public Map<String, Object> getLiveNewsCatalyst(Long complexId, String umdNm, String aptName) {
@@ -95,13 +98,17 @@ public class AiBriefingService {
                     .encode()
                     .toUri();
 
-            Map<String, Object> res = restClient.get()
+            String raw = restClient.get()
                     .uri(uri)
                     .header("X-NCP-APIGW-API-KEY-ID", keyId.trim())
                     .header("X-NCP-APIGW-API-KEY", key.trim())
                     .retrieve()
-                    .body(Map.class);
+                    .body(String.class);
 
+            if (raw == null || raw.isBlank()) {
+                return List.of();
+            }
+            Map<String, Object> res = objectMapper.readValue(raw, new TypeReference<>() {});
             if (res == null || !(res.get("items") instanceof List<?> items)) {
                 return List.of();
             }

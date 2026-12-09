@@ -8,6 +8,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.util.UriComponentsBuilder;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
 import java.net.URI;
 import java.time.Year;
@@ -24,6 +26,7 @@ public class VWorldPriceService {
     private final RestClient restClient;
     private final HouseValueProperties props;
     private final AptComplexRepository complexRepository;
+    private final ObjectMapper objectMapper;
 
     private final Map<String, Map<String, Object>> cache = new ConcurrentHashMap<>();
 
@@ -53,7 +56,7 @@ public class VWorldPriceService {
             Map<String, Object> best = null;
             int foundYear = currentYear;
 
-            for (int yr : new int[]{currentYear, currentYear - 1}) {
+            for (int yr : new int[]{currentYear, currentYear - 1, currentYear - 2}) {
                 best = fetchClosestOfficialPrice(pnu, yr, targetAreaType != null ? targetAreaType : 84, apiKey.trim());
                 if (best != null) {
                     foundYear = yr;
@@ -82,12 +85,12 @@ public class VWorldPriceService {
             return out;
         } catch (Exception e) {
             log.warn("VWorld official price lookup failed for complexId={}: {}", complexId, e.getMessage());
-            return Map.of("available", false, "reason", "공시가격 조회 중 오류");
+            return Map.of("available", false, "reason", "공시가격 조회 오류: " + e.getMessage());
         }
     }
 
     @SuppressWarnings("unchecked")
-    private String resolvePnu(AptComplex c, String apiKey) {
+    private String resolvePnu(AptComplex c, String apiKey) throws Exception {
         String query = (c.getUmdNm() != null ? c.getUmdNm() : "") + " " +
                 (c.getJibun() != null && !c.getJibun().isBlank() ? c.getJibun() : c.getAptName());
 
@@ -106,7 +109,9 @@ public class VWorldPriceService {
                 .encode()
                 .toUri();
 
-        Map<String, Object> res = restClient.get().uri(uri).retrieve().body(Map.class);
+        String raw = restClient.get().uri(uri).retrieve().body(String.class);
+        if (raw == null || raw.isBlank()) return null;
+        Map<String, Object> res = objectMapper.readValue(raw, new TypeReference<>() {});
         if (res == null || !(res.get("response") instanceof Map<?, ?> resp)) return null;
         if (!(resp.get("result") instanceof Map<?, ?> result)) return null;
         if (!(result.get("items") instanceof List<?> items) || items.isEmpty()) return null;
@@ -118,7 +123,7 @@ public class VWorldPriceService {
     }
 
     @SuppressWarnings("unchecked")
-    private Map<String, Object> fetchClosestOfficialPrice(String pnu, int stdrYear, int targetArea, String apiKey) {
+    private Map<String, Object> fetchClosestOfficialPrice(String pnu, int stdrYear, int targetArea, String apiKey) throws Exception {
         URI uri = UriComponentsBuilder.fromUriString("https://api.vworld.kr/ned/data/getApartHousingPriceAttr")
                 .queryParam("key", apiKey)
                 .queryParam("domain", props.getVworld().getDomain())
@@ -131,7 +136,9 @@ public class VWorldPriceService {
                 .encode()
                 .toUri();
 
-        Map<String, Object> res = restClient.get().uri(uri).retrieve().body(Map.class);
+        String raw = restClient.get().uri(uri).retrieve().body(String.class);
+        if (raw == null || raw.isBlank()) return null;
+        Map<String, Object> res = objectMapper.readValue(raw, new TypeReference<>() {});
         if (res == null || !(res.get("apartHousingPrices") instanceof Map<?, ?> root)) return null;
         if (!(root.get("field") instanceof List<?> fields) || fields.isEmpty()) return null;
 
