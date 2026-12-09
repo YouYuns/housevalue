@@ -81,6 +81,11 @@ public class AiBriefingService {
 
     @SuppressWarnings("unchecked")
     public String callGeminiText(String prompt, boolean jsonMode) {
+        return callGeminiText(prompt, jsonMode, false);
+    }
+
+    @SuppressWarnings("unchecked")
+    public String callGeminiText(String prompt, boolean jsonMode, boolean useGoogleSearch) {
         String apiKey = props.getGemini().getApiKey();
         if (apiKey == null || apiKey.isBlank()) return null;
 
@@ -89,15 +94,16 @@ public class AiBriefingService {
                 props.getGemini().getModel(), apiKey.trim()
         );
 
-        Map<String, Object> body = jsonMode
-                ? Map.of(
-                        "contents", List.of(Map.of("parts", List.of(Map.of("text", prompt)))),
-                        "generationConfig", Map.of("responseMimeType", "application/json", "temperature", 0.1)
-                )
-                : Map.of(
-                        "contents", List.of(Map.of("parts", List.of(Map.of("text", prompt)))),
-                        "generationConfig", Map.of("temperature", 0.3, "maxOutputTokens", 220)
-                );
+        java.util.Map<String, Object> body = new java.util.LinkedHashMap<>();
+        body.put("contents", List.of(Map.of("parts", List.of(Map.of("text", prompt)))));
+        if (useGoogleSearch) {
+            body.put("tools", List.of(Map.of("google_search", Map.of())));
+        }
+        if (jsonMode && !useGoogleSearch) {
+            body.put("generationConfig", Map.of("responseMimeType", "application/json", "temperature", 0.1));
+        } else {
+            body.put("generationConfig", Map.of("temperature", 0.2, "maxOutputTokens", 600));
+        }
 
         Map<String, Object> res = restClient.post()
                 .uri(url)

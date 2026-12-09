@@ -1,6 +1,7 @@
 package com.housevalue.controller;
 
 import com.housevalue.service.AutoSyncScheduler;
+import com.housevalue.service.PolicyRefreshService;
 import com.housevalue.service.PublicApiSyncService;
 import com.housevalue.service.PublicApiSyncService.SyncResult;
 import lombok.RequiredArgsConstructor;
@@ -15,6 +16,7 @@ public class AdminSyncController {
 
     private final PublicApiSyncService syncService;
     private final AutoSyncScheduler autoSyncScheduler;
+    private final PolicyRefreshService policyRefreshService;
 
     /** 예: POST /api/admin/sync/trades?sggCd=11680&dealYmd=202610 */
     @PostMapping("/trades")
@@ -92,5 +94,11 @@ public class AdminSyncController {
     @GetMapping("/status")
     public Map<String, Object> syncStatus() {
         return autoSyncScheduler.getStatus();
+    }
+
+    /** Gemini 실시간 웹 검색으로 최신 주택금융 대출 정책(금리·한도·상한) 즉시 갱신 */
+    @PostMapping("/policies/refresh")
+    public Map<String, Object> refreshPolicies() {
+        return policyRefreshService.refreshPoliciesWithAiSearch();
     }
 }
