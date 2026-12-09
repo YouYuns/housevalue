@@ -28,34 +28,34 @@ public class BudgetSimulatorService {
     static {
         DEFAULT_POLICIES.put("NEWBORN_SPECIAL", LoanPolicy.builder()
                 .code("NEWBORN_SPECIAL").name("신생아 특례 디딤돌")
-                .annualRate(new BigDecimal("2.90")).maxLoanManwon(50000L).maxHouseManwon(90000L).maxAreaM2(85)
-                .ltvFirstTime(new BigDecimal("0.80")).ltvNormal(new BigDecimal("0.70"))
+                .annualRate(new BigDecimal("2.90")).maxLoanManwon(40000L).maxHouseManwon(90000L).maxAreaM2(85)
+                .ltvFirstTime(new BigDecimal("0.70")).ltvNormal(new BigDecimal("0.70"))
                 .incomeRatioLimit(new BigDecimal("0.60")).ratioType("DTI")
-                .summary("출산 2년 이내 · 9억 이하 · 최대 5억 · DTI 60%").build());
+                .summary("출산 2년 이내 · 9억 이하 · 최대 4억 · DTI 60%").build());
         DEFAULT_POLICIES.put("NEWLYWED_DIDIMDOL", LoanPolicy.builder()
                 .code("NEWLYWED_DIDIMDOL").name("신혼부부 디딤돌")
-                .annualRate(new BigDecimal("3.10")).maxLoanManwon(40000L).maxHouseManwon(60000L).maxAreaM2(85)
-                .ltvFirstTime(new BigDecimal("0.80")).ltvNormal(new BigDecimal("0.70"))
+                .annualRate(new BigDecimal("3.10")).maxLoanManwon(32000L).maxHouseManwon(60000L).maxAreaM2(85)
+                .ltvFirstTime(new BigDecimal("0.70")).ltvNormal(new BigDecimal("0.70"))
                 .incomeRatioLimit(new BigDecimal("0.60")).ratioType("DTI")
-                .summary("혼인 7년 이내 · 6억 이하 · 최대 4억 · DTI 60%").build());
+                .summary("혼인 7년 이내 · 6억 이하 · 최대 3.2억 · DTI 60%").build());
         DEFAULT_POLICIES.put("FIRST_HOME_DIDIMDOL", LoanPolicy.builder()
                 .code("FIRST_HOME_DIDIMDOL").name("생애최초 디딤돌")
-                .annualRate(new BigDecimal("3.20")).maxLoanManwon(30000L).maxHouseManwon(50000L).maxAreaM2(85)
-                .ltvFirstTime(new BigDecimal("0.80")).ltvNormal(new BigDecimal("0.70"))
+                .annualRate(new BigDecimal("3.20")).maxLoanManwon(24000L).maxHouseManwon(50000L).maxAreaM2(85)
+                .ltvFirstTime(new BigDecimal("0.70")).ltvNormal(new BigDecimal("0.70"))
                 .incomeRatioLimit(new BigDecimal("0.60")).ratioType("DTI")
-                .summary("생애최초 무주택 · 5억 이하 · 최대 3억 · DTI 60%").build());
+                .summary("생애최초 무주택 · 5억 이하 · 최대 2.4억 · DTI 60%").build());
         DEFAULT_POLICIES.put("BOGEUMJARI", LoanPolicy.builder()
                 .code("BOGEUMJARI").name("보금자리론")
                 .annualRate(new BigDecimal("3.90")).maxLoanManwon(42000L).maxHouseManwon(60000L).maxAreaM2(0)
-                .ltvFirstTime(new BigDecimal("0.80")).ltvNormal(new BigDecimal("0.70"))
+                .ltvFirstTime(new BigDecimal("0.70")).ltvNormal(new BigDecimal("0.70"))
                 .incomeRatioLimit(new BigDecimal("0.60")).ratioType("DTI")
                 .summary("6억 이하 · 생애최초 최대 4.2억(일반 3.6억) · DTI 60%").build());
         DEFAULT_POLICIES.put("STANDARD_MORTGAGE", LoanPolicy.builder()
                 .code("STANDARD_MORTGAGE").name("시중은행 주담대")
                 .annualRate(new BigDecimal("4.20")).maxLoanManwon(60000L).maxHouseManwon(0L).maxAreaM2(0)
-                .ltvFirstTime(new BigDecimal("0.80")).ltvNormal(new BigDecimal("0.70"))
+                .ltvFirstTime(new BigDecimal("0.70")).ltvNormal(new BigDecimal("0.70"))
                 .incomeRatioLimit(new BigDecimal("0.40")).ratioType("DSR")
-                .summary("스트레스 DSR 40% · 생애최초 LTV 80%(최대 6억)").build());
+                .summary("수도권 최대 6억 · LTV 70% · 스트레스 DSR 40%").build());
     }
 
     public List<LoanPolicy> listPolicies() {

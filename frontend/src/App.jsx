@@ -69,10 +69,10 @@ const AREA_OPTIONS = [
 ]
 
 const POLICY_OPTIONS = [
-  { code: 'STANDARD_MORTGAGE', label: '시중 주담대' },
-  { code: 'NEWBORN_SPECIAL', label: '신생아 특례 (5억)' },
-  { code: 'NEWLYWED_DIDIMDOL', label: '신혼 디딤돌 (4억)' },
-  { code: 'FIRST_HOME_DIDIMDOL', label: '생애최초 디딤돌 (3억)' },
+  { code: 'STANDARD_MORTGAGE', label: '시중 주담대 (6억)' },
+  { code: 'NEWBORN_SPECIAL', label: '신생아 특례 (4억)' },
+  { code: 'NEWLYWED_DIDIMDOL', label: '신혼 디딤돌 (3.2억)' },
+  { code: 'FIRST_HOME_DIDIMDOL', label: '생애최초 디딤돌 (2.4억)' },
   { code: 'BOGEUMJARI', label: '보금자리론 (4.2억)' },
 ]
 

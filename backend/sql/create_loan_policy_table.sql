@@ -18,11 +18,11 @@ INSERT INTO loan_policy (
     code, name, annual_rate, max_loan_manwon, max_house_manwon, max_area_m2,
     ltv_first_time, ltv_normal, income_ratio_limit, ratio_type, summary
 ) VALUES
-('NEWBORN_SPECIAL', '신생아 특례 디딤돌', 2.90, 50000, 90000, 85, 0.80, 0.70, 0.60, 'DTI', '출산 2년 이내 · 9억 이하 · 최대 5억 · DTI 60%'),
-('NEWLYWED_DIDIMDOL', '신혼부부 디딤돌', 3.10, 40000, 60000, 85, 0.80, 0.70, 0.60, 'DTI', '혼인 7년 이내 · 6억 이하 · 최대 4억 · DTI 60%'),
-('FIRST_HOME_DIDIMDOL', '생애최초 디딤돌', 3.20, 30000, 50000, 85, 0.80, 0.70, 0.60, 'DTI', '생애최초 무주택 · 5억 이하 · 최대 3억 · DTI 60%'),
-('BOGEUMJARI', '보금자리론', 3.90, 42000, 60000, 0, 0.80, 0.70, 0.60, 'DTI', '6억 이하 · 생애최초 최대 4.2억(일반 3.6억) · DTI 60%'),
-('STANDARD_MORTGAGE', '시중은행 주담대', 4.20, 60000, 0, 0, 0.80, 0.70, 0.40, 'DSR', '스트레스 DSR 40% · 생애최초 LTV 80%(최대 6억)')
+('NEWBORN_SPECIAL', '신생아 특례 디딤돌', 2.90, 40000, 90000, 85, 0.70, 0.70, 0.60, 'DTI', '출산 2년 이내 · 9억 이하 · 최대 4억(6·27 대책 반영) · DTI 60%'),
+('NEWLYWED_DIDIMDOL', '신혼부부 디딤돌', 3.10, 32000, 60000, 85, 0.70, 0.70, 0.60, 'DTI', '혼인 7년 이내 · 6억 이하 · 최대 3.2억(6·27 대책 반영) · DTI 60%'),
+('FIRST_HOME_DIDIMDOL', '생애최초 디딤돌', 3.20, 24000, 50000, 85, 0.70, 0.70, 0.60, 'DTI', '생애최초 무주택 · 5억 이하 · 최대 2.4억(6·27 대책 반영) · DTI 60%'),
+('BOGEUMJARI', '보금자리론', 3.90, 42000, 60000, 0, 0.70, 0.70, 0.60, 'DTI', '6억 이하 · 생애최초 최대 4.2억(일반 3.6억) · DTI 60%'),
+('STANDARD_MORTGAGE', '시중은행 주담대', 4.20, 60000, 0, 0, 0.70, 0.70, 0.40, 'DSR', '수도권 최대 6억 · LTV 70% · 스트레스 DSR 40%')
 ON CONFLICT (code) DO UPDATE SET
     name = EXCLUDED.name,
     annual_rate = EXCLUDED.annual_rate,
