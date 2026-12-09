@@ -27,6 +27,7 @@ housevalue:
     endpoints:
       apt-trade: https://apis.data.go.kr/1613000/RTMSDataSvcAptTradeDev/getRTMSDataSvcAptTradeDev
       apt-rent: https://apis.data.go.kr/1613000/RTMSDataSvcAptRent/getRTMSDataSvcAptRent
+      apt-silv: https://apis.data.go.kr/1613000/RTMSDataSvcSilvTrade/getRTMSDataSvcSilvTrade
       apt-list: https://apis.data.go.kr/1613000/AptListService4/getSigunguAptList4
       apt-basis: https://apis.data.go.kr/1613000/AptBasisInfoServiceV5/getAphusBassInfoV5
       apt-detail: https://apis.data.go.kr/1613000/AptBasisInfoServiceV5/getAphusDtlInfoV5

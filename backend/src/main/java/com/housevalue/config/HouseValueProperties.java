@@ -28,6 +28,7 @@ public class HouseValueProperties {
     public static class Endpoints {
         private String aptTrade;
         private String aptRent;
+        private String aptSilv;
         private String aptList;
         private String aptBasis;
         private String aptDetail;

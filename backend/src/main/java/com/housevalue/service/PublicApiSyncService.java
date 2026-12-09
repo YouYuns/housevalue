@@ -158,6 +158,115 @@ public class PublicApiSyncService {
     }
 
     @Transactional
+    public SyncResult syncAptSilvTrades(String sggCd, String dealYmd) {
+        String serviceKey = props.getPublicApi().getServiceKey();
+        if (serviceKey == null || serviceKey.isBlank()) {
+            throw new IllegalStateException("PUBLIC_API_SERVICE_KEY 환경변수가 설정되지 않았습니다.");
+        }
+        String endpoint = props.getPublicApi().getEndpoints().getAptSilv();
+        if (endpoint == null || endpoint.isBlank()) {
+            return new SyncResult(0, 0, "분양권전매 엔드포인트 미설정");
+        }
+
+        URI uri = UriComponentsBuilder.fromUriString(endpoint)
+                .queryParam("serviceKey", serviceKey)
+                .queryParam("LAWD_CD", sggCd)
+                .queryParam("DEAL_YMD", dealYmd)
+                .queryParam("pageNo", 1)
+                .queryParam("numOfRows", 1000)
+                .build(true)
+                .toUri();
+
+        String xml = restClient.get().uri(uri).retrieve().body(String.class);
+        if (xml == null || xml.isBlank()) {
+            return new SyncResult(0, 0, "응답이 비어 있습니다.");
+        }
+
+        int inserted = 0;
+        int skipped = 0;
+        short currentYear = (short) LocalDate.now().getYear();
+
+        try {
+            Document doc = parseXml(xml);
+            NodeList items = doc.getElementsByTagName("item");
+
+            for (int i = 0; i < items.getLength(); i++) {
+                Element el = (Element) items.item(i);
+
+                String cdealType = text(el, "cdealType");
+                boolean isCanceled = !cdealType.isBlank();
+
+                String aptNm = text(el, "aptNm");
+                String umdNm = text(el, "umdNm");
+                String jibun = text(el, "jibun");
+                if (aptNm.isBlank()) {
+                    skipped++;
+                    continue;
+                }
+
+                String finalAptSeq = "SILV-" + sggCd + "-" + umdNm + "-" + aptNm;
+                AptComplex complex = complexRepository.findByAptSeq(finalAptSeq)
+                        .orElseGet(() -> complexRepository.findFirstBySggCdAndUmdNmAndAptName(sggCd, umdNm, aptNm)
+                                .orElseGet(() -> complexRepository.save(AptComplex.builder()
+                                        .aptSeq(finalAptSeq)
+                                        .aptName(aptNm)
+                                        .sggCd(sggCd)
+                                        .umdNm(umdNm)
+                                        .jibun(jibun)
+                                        .buildYear(currentYear)
+                                        .build())));
+
+                String dealAmountStr = text(el, "dealAmount").replace(",", "").trim();
+                String excluUseArStr = text(el, "excluUseAr").trim();
+                String dealYear = text(el, "dealYear").trim();
+                String dealMonth = text(el, "dealMonth").trim();
+                String dealDay = text(el, "dealDay").trim();
+                String floorStr = text(el, "floor").trim();
+
+                if (dealAmountStr.isBlank() || excluUseArStr.isBlank() || dealYear.isBlank()) {
+                    skipped++;
+                    continue;
+                }
+
+                long dealAmount = Long.parseLong(dealAmountStr);
+                BigDecimal excluUseAr = new BigDecimal(excluUseArStr);
+                short areaType = toAreaBucket(excluUseAr.doubleValue());
+                LocalDate dealDate = LocalDate.of(
+                        Integer.parseInt(dealYear),
+                        Integer.parseInt(dealMonth),
+                        Integer.parseInt(dealDay)
+                );
+
+                String rawHash = sha256(String.join("|",
+                        "SILV", complex.getId().toString(), excluUseArStr, dealAmountStr, dealDate.toString(), floorStr));
+
+                if (tradeRepository.existsByRawHash(rawHash)) {
+                    skipped++;
+                    continue;
+                }
+
+                tradeRepository.save(AptTradeHistory.builder()
+                        .complexId(complex.getId())
+                        .excluUseAr(excluUseAr)
+                        .areaType(areaType)
+                        .dealAmount(dealAmount)
+                        .dealDate(dealDate)
+                        .floor(parseShort(floorStr))
+                        .dealingGbn("분양권전매")
+                        .isCanceled(isCanceled)
+                        .rawHash(rawHash)
+                        .build());
+                inserted++;
+            }
+        } catch (Exception e) {
+            log.error("Failed to sync silv trades for sggCd={}, dealYmd={}", sggCd, dealYmd, e);
+            throw new RuntimeException("분양권전매 실거래가 XML 파싱 실패: " + e.getMessage(), e);
+        }
+
+        return new SyncResult(inserted, skipped, "분양권전매 실거래가 적재 완료");
+    }
+
+    @Transactional
     public SyncResult syncAptRents(String sggCd, String dealYmd) {
         String serviceKey = props.getPublicApi().getServiceKey();
         if (serviceKey == null || serviceKey.isBlank()) {

@@ -25,6 +25,15 @@ public class AdminSyncController {
         return syncService.syncAptTrades(sggCd, dealYmd);
     }
 
+    /** 예: POST /api/admin/sync/silv?sggCd=11680&dealYmd=202610 (분양권전매 실거래가) */
+    @PostMapping("/silv")
+    public SyncResult syncSilv(
+            @RequestParam String sggCd,
+            @RequestParam String dealYmd
+    ) {
+        return syncService.syncAptSilvTrades(sggCd, dealYmd);
+    }
+
     /** 예: POST /api/admin/sync/rents?sggCd=11680&dealYmd=202610 */
     @PostMapping("/rents")
     public SyncResult syncRents(

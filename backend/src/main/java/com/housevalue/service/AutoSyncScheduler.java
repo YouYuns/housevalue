@@ -155,6 +155,12 @@ public class AutoSyncScheduler {
                         log.warn("[AutoSync] 매매 동기화 실패 sgg={}, ymd={}: {}", sgg, ymd, e.getMessage());
                     }
                     try {
+                        var s = syncService.syncAptSilvTrades(sgg, ymd);
+                        totalTrades += s.inserted();
+                    } catch (Exception e) {
+                        log.warn("[AutoSync] 분양권전매 동기화 실패 sgg={}, ymd={}: {}", sgg, ymd, e.getMessage());
+                    }
+                    try {
                         var r = syncService.syncAptRents(sgg, ymd);
                         totalRents += r.inserted();
                     } catch (Exception e) {
