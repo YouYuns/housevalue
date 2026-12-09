@@ -13,6 +13,8 @@ import org.springframework.stereotype.Service;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Year;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -30,7 +32,7 @@ public class RecommendationService {
         List<TimelineMilestone> milestones = budgetService.buildMilestones(req);
 
         long ceiling = Math.max(15000L, budget.getEffectiveCurrentPriceCeilingManwon());
-        long minPrice = Math.round(ceiling * 0.60);
+        long minPrice = Math.round(ceiling * 0.55);
         long maxPrice = Math.round(ceiling * 1.05);
 
         Integer areaMin = null;
@@ -66,7 +68,9 @@ public class RecommendationService {
                 wPrice, wLocation, wProduct, wDefense, wInfra, 10
         );
 
+        int currentYear = Year.now().getValue();
         AtomicInteger rankCounter = new AtomicInteger(1);
+
         List<RankedComplexDto> complexes = dbRows.stream().map(row -> {
             long projectedPrice = Math.round(row.getRecentAvgPrice() * growthFactor);
             long neededLoan = Math.max(0, Math.round(projectedPrice * 1.025) - budget.getProjectedCashManwon());
@@ -84,6 +88,12 @@ public class RecommendationService {
                     row.getNearestSubwayName(), row.getNearestSubwayDistM()
             );
 
+            List<String> catalysts = buildCatalystTags(row, currentYear);
+            Integer catDist = (row.getNearestCatalystDistM() != null && row.getNearestCatalystDistM() <= 2000)
+                    ? row.getNearestCatalystDistM()
+                    : null;
+            String catName = catDist != null ? row.getNearestCatalystName() : null;
+
             return RankedComplexDto.builder()
                     .rank(rankCounter.getAndIncrement())
                     .complexId(row.getComplexId())
@@ -97,6 +107,10 @@ public class RecommendationService {
                     .far(toDouble(row.getFar()))
                     .nearestSubwayName(row.getNearestSubwayName())
                     .nearestSubwayDistM(row.getNearestSubwayDistM())
+                    .nearestElemDistM(row.getNearestElemDistM())
+                    .nearestCatalystName(catName)
+                    .nearestCatalystDistM(catDist)
+                    .catalystTags(catalysts)
                     .areaType(row.getAreaType())
                     .recentAvgPriceManwon(row.getRecentAvgPrice())
                     .projectedPriceManwon(projectedPrice)
@@ -120,10 +134,38 @@ public class RecommendationService {
         }).toList();
 
         return SimulateResponse.builder()
+                .dataSource("LIVE_DB")
                 .budget(budget)
                 .milestones(milestones)
                 .topComplexes(complexes)
                 .build();
+    }
+
+    private List<String> buildCatalystTags(RankedComplexRow row, int currentYear) {
+        List<String> tags = new ArrayList<>();
+        if (row.getNearestCatalystName() != null
+                && row.getNearestCatalystDistM() != null
+                && row.getNearestCatalystDistM() <= 1500) {
+            tags.add("철도호재 · " + row.getNearestCatalystName());
+        }
+        if (row.getNearestElemDistM() != null && row.getNearestElemDistM() <= 400) {
+            tags.add("초품아");
+        }
+        if (row.getBuildYear() != null) {
+            int age = currentYear - row.getBuildYear();
+            if (age <= 10) {
+                tags.add("신축급");
+            } else if (age >= 30 && (row.getFar() == null || row.getFar().doubleValue() <= 220.0)) {
+                tags.add("재건축 유망");
+            }
+        }
+        if (row.getTotalHouseholds() != null && row.getTotalHouseholds() >= 1000) {
+            tags.add("1000세대+ 대단지");
+        }
+        if (row.getDropRateFromPeak() != null && row.getDropRateFromPeak().doubleValue() >= 15.0) {
+            tags.add("전고점 저평가");
+        }
+        return tags;
     }
 
     private Double toDouble(java.math.BigDecimal bd) {

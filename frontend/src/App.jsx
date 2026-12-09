@@ -104,6 +104,7 @@ export default function App() {
   const [selectedId, setSelectedId] = useState(null)
   const [showSync, setShowSync] = useState(false)
   const [error, setError] = useState(null)
+  const [syncStatus, setSyncStatus] = useState(null)
 
   const [user, setUser] = useState(null)
   const [authLoading, setAuthLoading] = useState(false)
@@ -260,6 +261,44 @@ export default function App() {
     const timer = setTimeout(() => runSimulation(form), 250)
     return () => clearTimeout(timer)
   }, [form, runSimulation])
+
+  // 실시간 백엔드 자동 배치 동기화 상태 체크 (진행 중이면 완료 시 자동 새로고침)
+  useEffect(() => {
+    let timerId = null
+    let cancelled = false
+
+    async function checkSyncStatus() {
+      try {
+        const res = await fetch(`${API_BASE}/api/admin/sync/status`)
+        if (!res.ok || cancelled) return
+        const data = await res.json()
+        setSyncStatus((prev) => {
+          if (prev?.running && !data.running && data.scoreCount > 0) {
+            runSimulation(form)
+          }
+          return data
+        })
+        if (data.running && !cancelled) {
+          timerId = setTimeout(checkSyncStatus, 5000)
+        }
+      } catch {}
+    }
+
+    checkSyncStatus()
+    return () => {
+      cancelled = true
+      if (timerId) clearTimeout(timerId)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const triggerAutoSyncNow = async () => {
+    try {
+      await fetch(`${API_BASE}/api/admin/sync/auto-now?months=2`, { method: 'POST' })
+      setSyncStatus((prev) => ({ ...(prev || {}), running: true }))
+      setTimeout(() => runSimulation(form), 6000)
+    } catch {}
+  }
 
   const handleChatSubmit = async (textOverride) => {
     const text = (textOverride ?? chatInput).trim()
@@ -504,6 +543,13 @@ export default function App() {
               <Sparkles className="w-3.5 h-3.5 text-blue-600 shrink-0" />
               <span className="truncate">{assistantMsg}</span>
             </p>
+          )}
+
+          {syncStatus?.running && (
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 text-xs font-semibold">
+              <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />
+              <span>국토부 최신 실거래가를 실시간 수집하고 있어요. 완료되면 자동으로 새로고침됩니다!</span>
+            </div>
           )}
         </div>
       </section>
@@ -912,14 +958,18 @@ export default function App() {
 
             {/* 빈 결과 안내 */}
             {!loading && !error && complexes.length === 0 && (
-              <div className="py-12 px-4 text-center space-y-3">
+              <div className="py-10 px-4 text-center space-y-3">
                 <div className="text-sm font-bold text-slate-700">
-                  현재 조건({formatMoney(budget?.maxPurchaseBudgetManwon)} 이하 · {regionLabel})에 맞는 단지가 없어요.
+                  {syncStatus?.running
+                    ? '국토부 최신 실거래가를 지금 수집하고 있어요!'
+                    : `현재 조건(${formatMoney(budget?.maxPurchaseBudgetManwon)} 이하 · ${regionLabel})에 맞는 실거래 단지가 없어요.`}
                 </div>
                 <p className="text-xs text-slate-500">
-                  예산/지역 조건을 넓히거나, 우측 상단 DB 버튼에서 원하는 구의 실거래가를 동기화해 보세요.
+                  {syncStatus?.running
+                    ? '잠시만 기다리시면 수도권 핵심 15개 구의 실제 거래가가 자동으로 표시됩니다.'
+                    : '예산/지역 조건을 넓히거나, 최신 실거래가 자동 배치를 바로 실행해 보세요.'}
                 </p>
-                <div className="flex justify-center gap-2 pt-1">
+                <div className="flex flex-wrap justify-center gap-2 pt-1">
                   <button
                     type="button"
                     onClick={resetProfile}
@@ -929,10 +979,10 @@ export default function App() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setShowSync(true)}
+                    onClick={triggerAutoSyncNow}
                     className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold"
                   >
-                    실거래가 동기화
+                    최신 실거래가 자동 수집
                   </button>
                 </div>
               </div>
@@ -985,6 +1035,20 @@ export default function App() {
                     </div>
                   </div>
 
+                  {/* 호재 태그 (GTX/철도 · 초품아 · 재건축 · 대단지 등) */}
+                  {c.catalystTags && c.catalystTags.length > 0 && (
+                    <div className="flex flex-wrap gap-1 mb-2">
+                      {c.catalystTags.map((tag) => (
+                        <span
+                          key={tag}
+                          className="px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-200/70 text-indigo-700 text-[10px] font-extrabold"
+                        >
+                          ★ {tag}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
                   {/* 배지 */}
                   <div className="flex flex-wrap gap-1.5 text-[11px] mb-2.5">
                     {c.dropRateFromPeak != null && c.dropRateFromPeak > 0 && (
@@ -1010,6 +1074,22 @@ export default function App() {
                         주차 {c.parkingPerHousehold}대
                       </span>
                     )}
+                  </div>
+
+                  {/* 5대 가치 점수 미니 바 */}
+                  <div className="grid grid-cols-5 gap-1.5 text-[10px] text-center mb-2.5 bg-slate-50 rounded-xl p-2 border border-slate-100">
+                    {[
+                      { label: '저평가', val: c.scorePrice },
+                      { label: '입지·호재', val: c.scoreLocation },
+                      { label: '상품·재건축', val: c.scoreProduct },
+                      { label: '방어력', val: c.scoreDefense },
+                      { label: '학군·인프라', val: c.scoreInfra },
+                    ].map((s) => (
+                      <div key={s.label}>
+                        <div className="text-slate-400 font-medium truncate">{s.label}</div>
+                        <div className="font-extrabold text-slate-800">{s.val != null ? Math.round(s.val) : '-'}</div>
+                      </div>
+                    ))}
                   </div>
 
                   {/* AI 요약 */}

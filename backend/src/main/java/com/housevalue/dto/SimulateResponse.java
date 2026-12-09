@@ -8,7 +8,7 @@ import java.util.List;
 @Data
 @Builder
 public class SimulateResponse {
-    private String dataSource; // "LIVE_DB" or "SAMPLE_PREVIEW"
+    private String dataSource; // "LIVE_DB"
     private BudgetSummary budget;
     private List<TimelineMilestone> milestones;
     private List<RankedComplexDto> topComplexes;
@@ -22,7 +22,7 @@ public class SimulateResponse {
         private long maxLoanManwon;
         private long acquisitionCostManwon;
         private long maxPurchaseBudgetManwon;
-        private long effectiveCurrentPriceCeilingManwon; // 집값 상승률 역산 시 현재 시세 기준 매수 가능 상한
+        private long effectiveCurrentPriceCeilingManwon;
         private long estimatedMonthlyPaymentManwon;
         private double monthlyPaymentToIncomeRatio;
         private String appliedLoanRule;
@@ -53,6 +53,10 @@ public class SimulateResponse {
         private Double far;
         private String nearestSubwayName;
         private Integer nearestSubwayDistM;
+        private Integer nearestElemDistM;
+        private String nearestCatalystName;
+        private Integer nearestCatalystDistM;
+        private List<String> catalystTags;
         private Short areaType;
         private Long recentAvgPriceManwon;
         private Long projectedPriceManwon;

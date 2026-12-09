@@ -27,6 +27,9 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
         BigDecimal getFar();
         String getNearestSubwayName();
         Integer getNearestSubwayDistM();
+        Integer getNearestElemDistM();
+        String getNearestCatalystName();
+        Integer getNearestCatalystDistM();
         Short getAreaType();
         Long getRecentAvgPrice();
         Long getPeakPrice5y();
@@ -59,6 +62,9 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
                 c.far AS far,
                 c.nearest_subway_name AS nearestSubwayName,
                 c.nearest_subway_dist_m AS nearestSubwayDistM,
+                c.nearest_elem_dist_m AS nearestElemDistM,
+                cat.name AS nearestCatalystName,
+                cat.dist_m AS nearestCatalystDistM,
                 s.area_type AS areaType,
                 s.recent_avg_price AS recentAvgPrice,
                 s.peak_price_5y AS peakPrice5y,
@@ -84,6 +90,16 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
                 ST_X(c.location) AS lng
             FROM apt_area_score s
             JOIN apt_complex c ON c.id = s.complex_id
+            LEFT JOIN LATERAL (
+                SELECT
+                    p.name,
+                    ROUND(ST_Distance(c.location::geography, p.location::geography))::INT AS dist_m
+                FROM poi_place p
+                WHERE p.category = 'FUTURE_RAIL'
+                  AND c.location IS NOT NULL
+                ORDER BY c.location <-> p.location
+                LIMIT 1
+            ) cat ON TRUE
             WHERE s.recent_avg_price BETWEEN :minPrice AND :maxPrice
               AND (:areaMin IS NULL OR s.area_type >= :areaMin)
               AND (:areaMax IS NULL OR s.area_type <= :areaMax)
@@ -105,6 +121,9 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
             @Param("limit") int limit
     );
 
+    /**
+     * 5대 종합 가치 + 호재(GTX/철도예정역 · 재건축/1기신도시 · 초품아/학군 · 핵심업무지구 접근성) 스코어 재계산
+     */
     @Modifying
     @Query(value = """
             INSERT INTO apt_area_score (
@@ -116,13 +135,20 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
                 SELECT
                     t.complex_id,
                     t.area_type,
-                    ROUND(AVG(t.deal_amount) FILTER (WHERE t.deal_date >= CURRENT_DATE - INTERVAL '180 days'))::BIGINT AS recent_avg_price,
+                    -- 최근 90일 거래가 있으면 최신 시세 우선, 없으면 180일 평균
+                    COALESCE(
+                        ROUND(AVG(t.deal_amount) FILTER (WHERE t.deal_date >= CURRENT_DATE - INTERVAL '90 days'))::BIGINT,
+                        ROUND(AVG(t.deal_amount) FILTER (WHERE t.deal_date >= CURRENT_DATE - INTERVAL '180 days'))::BIGINT
+                    ) AS recent_avg_price,
                     MAX(t.deal_amount) FILTER (WHERE t.deal_date >= CURRENT_DATE - INTERVAL '5 years')::BIGINT AS peak_price_5y,
                     COUNT(*) FILTER (WHERE t.deal_date >= CURRENT_DATE - INTERVAL '180 days')::INT AS trade_count_6m
                 FROM apt_trade_history t
                 WHERE COALESCE(t.is_canceled, FALSE) = FALSE
                 GROUP BY t.complex_id, t.area_type
-                HAVING ROUND(AVG(t.deal_amount) FILTER (WHERE t.deal_date >= CURRENT_DATE - INTERVAL '180 days')) IS NOT NULL
+                HAVING COALESCE(
+                    ROUND(AVG(t.deal_amount) FILTER (WHERE t.deal_date >= CURRENT_DATE - INTERVAL '90 days'))::BIGINT,
+                    ROUND(AVG(t.deal_amount) FILTER (WHERE t.deal_date >= CURRENT_DATE - INTERVAL '180 days'))::BIGINT
+                ) IS NOT NULL
             ),
             rent_agg AS (
                 SELECT
@@ -131,6 +157,37 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
                     ROUND(AVG(r.deposit) FILTER (WHERE r.monthly_rent = 0 AND r.deal_date >= CURRENT_DATE - INTERVAL '180 days'))::BIGINT AS recent_jeonse_avg
                 FROM apt_rent_history r
                 GROUP BY r.complex_id, r.area_type
+            ),
+            catalyst_agg AS (
+                SELECT
+                    c.id AS complex_id,
+                    rail.dist_m AS rail_dist_m,
+                    -- 핵심 4대 업무지구(강남·여의도·광화문·판교) 중 최단 직선거리(m)
+                    CASE WHEN c.location IS NOT NULL THEN
+                        LEAST(
+                            ST_Distance(c.location::geography, ST_SetSRID(ST_MakePoint(127.0276, 37.4979), 4326)::geography),
+                            ST_Distance(c.location::geography, ST_SetSRID(ST_MakePoint(126.9242, 37.5216), 4326)::geography),
+                            ST_Distance(c.location::geography, ST_SetSRID(ST_MakePoint(126.9769, 37.5759), 4326)::geography),
+                            ST_Distance(c.location::geography, ST_SetSRID(ST_MakePoint(127.1112, 37.3948), 4326)::geography)
+                        )
+                    ELSE NULL END AS job_dist_m,
+                    -- 반경 1km 이내 중·고등학교 수 (학군 밀집도)
+                    COALESCE(sch.mid_high_cnt, 0) AS mid_high_cnt
+                FROM apt_complex c
+                LEFT JOIN LATERAL (
+                    SELECT ROUND(ST_Distance(c.location::geography, p.location::geography))::INT AS dist_m
+                    FROM poi_place p
+                    WHERE p.category = 'FUTURE_RAIL' AND c.location IS NOT NULL
+                    ORDER BY c.location <-> p.location
+                    LIMIT 1
+                ) rail ON TRUE
+                LEFT JOIN LATERAL (
+                    SELECT COUNT(*)::INT AS mid_high_cnt
+                    FROM poi_place p
+                    WHERE p.category IN ('MID_SCHOOL', 'HIGH_SCHOOL')
+                      AND c.location IS NOT NULL
+                      AND ST_DWithin(c.location::geography, p.location::geography, 1000)
+                ) sch ON TRUE
             )
             SELECT
                 ta.complex_id,
@@ -149,41 +206,54 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
                     ELSE NULL
                 END AS jeonse_ratio,
                 ta.trade_count_6m,
-                -- 1) 저평가 점수 (전고점 대비 하락률 기반, 0~100)
+                -- 1) 저평가 점수 (전고점 대비 하락률, 0~100)
                 LEAST(100, GREATEST(40, 55 + COALESCE(
                     CASE WHEN ta.peak_price_5y > 0 THEN ((ta.peak_price_5y - ta.recent_avg_price)::NUMERIC / ta.peak_price_5y) * 180 ELSE 0 END,
                     0
                 )))::NUMERIC(5,2) AS score_price,
-                -- 2) 입지·역세권 점수 (0~100)
-                CASE
-                    WHEN c.nearest_subway_dist_m IS NULL THEN 68
-                    WHEN c.nearest_subway_dist_m <= 350 THEN 96
-                    WHEN c.nearest_subway_dist_m <= 600 THEN 86
-                    WHEN c.nearest_subway_dist_m <= 900 THEN 75
-                    ELSE 60
-                END::NUMERIC(5,2) AS score_location,
-                -- 3) 상품성 점수 (세대수 + 연식 U자형 모델 + 주차, 0~100)
+                -- 2) 입지·역세권 + GTX/철도 호재 + 핵심 업무지구 접근성 (0~100)
                 LEAST(100, GREATEST(45,
                     (CASE
-                        WHEN COALESCE(c.total_households, 0) >= 1000 THEN 45
-                        WHEN COALESCE(c.total_households, 0) >= 500 THEN 36
-                        WHEN COALESCE(c.total_households, 0) >= 300 THEN 28
+                        WHEN c.nearest_subway_dist_m IS NULL THEN 60
+                        WHEN c.nearest_subway_dist_m <= 350 THEN 82
+                        WHEN c.nearest_subway_dist_m <= 600 THEN 74
+                        WHEN c.nearest_subway_dist_m <= 900 THEN 66
+                        ELSE 54
+                    END) +
+                    (CASE
+                        WHEN ca.rail_dist_m IS NOT NULL AND ca.rail_dist_m <= 1200 THEN 12
+                        WHEN ca.rail_dist_m IS NOT NULL AND ca.rail_dist_m <= 2000 THEN 6
+                        ELSE 0
+                    END) +
+                    (CASE
+                        WHEN ca.job_dist_m IS NOT NULL AND ca.job_dist_m <= 6000 THEN 8
+                        WHEN ca.job_dist_m IS NOT NULL AND ca.job_dist_m <= 11000 THEN 4
+                        ELSE 0
+                    END)
+                ))::NUMERIC(5,2) AS score_location,
+                -- 3) 상품성 + 재건축/1기신도시 호재 (세대수 + 연식 U자형 + 주차, 0~100)
+                LEAST(100, GREATEST(45,
+                    (CASE
+                        WHEN COALESCE(c.total_households, 0) >= 1000 THEN 42
+                        WHEN COALESCE(c.total_households, 0) >= 500 THEN 34
+                        WHEN COALESCE(c.total_households, 0) >= 300 THEN 26
                         ELSE 20
                     END) +
                     (CASE
-                        WHEN c.build_year IS NULL THEN 25
-                        WHEN EXTRACT(YEAR FROM CURRENT_DATE) - c.build_year <= 10 THEN 40
-                        WHEN EXTRACT(YEAR FROM CURRENT_DATE) - c.build_year >= 30 AND COALESCE(c.far, 250) <= 210 THEN 38
+                        WHEN c.build_year IS NULL THEN 24
+                        WHEN EXTRACT(YEAR FROM CURRENT_DATE) - c.build_year <= 10 THEN 42
+                        WHEN EXTRACT(YEAR FROM CURRENT_DATE) - c.build_year >= 30 AND COALESCE(c.far, 200) <= 220 THEN 40
+                        WHEN EXTRACT(YEAR FROM CURRENT_DATE) - c.build_year >= 30 THEN 32
                         WHEN EXTRACT(YEAR FROM CURRENT_DATE) - c.build_year <= 20 THEN 26
                         ELSE 20
                     END) +
                     (CASE
-                        WHEN COALESCE(c.parking_per_household, 0) >= 1.3 THEN 15
+                        WHEN COALESCE(c.parking_per_household, 0) >= 1.3 THEN 16
                         WHEN COALESCE(c.parking_per_household, 0) >= 1.0 THEN 10
                         ELSE 5
                     END)
                 ))::NUMERIC(5,2) AS score_product,
-                -- 4) 하락 방어력·환금성 점수 (전세가율 + 거래량, 0~100)
+                -- 4) 하락 방어력·환금성 (전세가율 + 6개월 거래 회전율, 0~100)
                 LEAST(100, GREATEST(40,
                     (CASE
                         WHEN ra.recent_jeonse_avg IS NOT NULL AND ta.recent_avg_price > 0
@@ -192,16 +262,20 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
                     END) +
                     LEAST(40, ta.trade_count_6m * 4)
                 ))::NUMERIC(5,2) AS score_defense,
-                -- 5) 생활 인프라 기본 점수 (초품아 가산)
-                CASE
-                    WHEN c.nearest_elem_dist_m IS NOT NULL AND c.nearest_elem_dist_m <= 400 THEN 90
-                    WHEN c.nearest_elem_dist_m IS NOT NULL AND c.nearest_elem_dist_m <= 800 THEN 78
-                    ELSE 70
-                END::NUMERIC(5,2) AS score_infra,
+                -- 5) 생활 인프라 + 초품아 + 중·고 학군 밀집도 (0~100)
+                LEAST(100, GREATEST(50,
+                    (CASE
+                        WHEN c.nearest_elem_dist_m IS NOT NULL AND c.nearest_elem_dist_m <= 400 THEN 82
+                        WHEN c.nearest_elem_dist_m IS NOT NULL AND c.nearest_elem_dist_m <= 800 THEN 72
+                        ELSE 62
+                    END) +
+                    LEAST(18, ca.mid_high_cnt * 4)
+                ))::NUMERIC(5,2) AS score_infra,
                 NOW()
             FROM trade_agg ta
             JOIN apt_complex c ON c.id = ta.complex_id
             LEFT JOIN rent_agg ra ON ra.complex_id = ta.complex_id AND ra.area_type = ta.area_type
+            LEFT JOIN catalyst_agg ca ON ca.complex_id = ta.complex_id
             ON CONFLICT (complex_id, area_type) DO UPDATE SET
                 recent_avg_price = EXCLUDED.recent_avg_price,
                 peak_price_5y = EXCLUDED.peak_price_5y,
