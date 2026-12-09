@@ -5,6 +5,7 @@ import com.housevalue.repository.AptAreaScoreRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -197,6 +198,32 @@ public class AiBriefingService {
         }
 
         return buildRuleBasedBriefing(aptName, areaType, recentAvgPrice, dropRate, jeonseRatio, households, buildYear, parkingPerHh, subwayName, subwayDistM);
+    }
+
+    /**
+     * 응답 속도를 0.3초대로 유지하기 위해 미캐싱 단지의 Gemini 브리핑은 백그라운드 비동기로 생성·DB 캐싱
+     */
+    @Async
+    public void generateAndCacheBriefingAsync(
+            Long scoreId,
+            String aptName,
+            String umdNm,
+            Short areaType,
+            Long recentAvgPrice,
+            Double dropRate,
+            Double jeonseRatio,
+            Integer households,
+            Short buildYear,
+            Double parkingPerHh,
+            String subwayName,
+            Integer subwayDistM,
+            List<String> catalystTags
+    ) {
+        generateBriefing(
+                scoreId, true, aptName, umdNm, areaType, recentAvgPrice,
+                dropRate, jeonseRatio, households, buildYear, parkingPerHh,
+                subwayName, subwayDistM, catalystTags
+        );
     }
 
     @SuppressWarnings("unchecked")

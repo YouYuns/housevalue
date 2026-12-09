@@ -42,7 +42,14 @@ export default function App() {
   )
   const [showFilters, setShowFilters] = useState(false)
   const [mobileTab, setMobileTab] = useState('MAP')
-  const [result, setResult] = useState(null)
+  const [result, setResult] = useState(() => {
+    try {
+      const cached = localStorage.getItem('zippin_last_result_v1')
+      return cached ? JSON.parse(cached) : null
+    } catch {
+      return null
+    }
+  })
   const [loading, setLoading] = useState(false)
   const [slowNotice, setSlowNotice] = useState(false)
   const [selectedId, setSelectedId] = useState(null)
@@ -84,6 +91,9 @@ export default function App() {
     try {
       const data = await api.simulate(payload, controller.signal)
       setResult(data)
+      try {
+        localStorage.setItem('zippin_last_result_v1', JSON.stringify(data))
+      } catch {}
     } catch (e) {
       if (e.name === 'AbortError') {
         if (abortRef.current === controller) {
@@ -102,8 +112,14 @@ export default function App() {
     }
   }, [])
 
+  const firstLoadRef = useRef(true)
   useEffect(() => {
-    const timer = setTimeout(() => runSimulation(form), 250)
+    if (firstLoadRef.current) {
+      firstLoadRef.current = false
+      runSimulation(form)
+      return
+    }
+    const timer = setTimeout(() => runSimulation(form), 200)
     return () => clearTimeout(timer)
   }, [form, runSimulation])
 

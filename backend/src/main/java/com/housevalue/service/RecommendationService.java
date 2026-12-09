@@ -100,20 +100,36 @@ public class RecommendationService {
             String catName = catDist != null ? row.getNearestCatalystName() : null;
 
             boolean hasCachedSummary = row.getAiSummary() != null && !row.getAiSummary().isBlank();
-            boolean allowLlm = !hasCachedSummary && llmBudget.getAndDecrement() > 0;
-            String briefing = hasCachedSummary
-                    ? row.getAiSummary()
-                    : aiBriefingService.generateBriefing(
-                    row.getScoreId(), allowLlm,
-                    row.getAptName(), row.getUmdNm(), row.getAreaType(),
-                    row.getRecentAvgPrice(),
-                    toDouble(row.getDropRateFromPeak()),
-                    toDouble(row.getJeonseRatio()),
-                    row.getTotalHouseholds(), row.getBuildYear(),
-                    toDouble(row.getParkingPerHousehold()),
-                    row.getNearestSubwayName(), row.getNearestSubwayDistM(),
-                    catalysts
-            );
+            String briefing;
+            if (hasCachedSummary) {
+                briefing = row.getAiSummary();
+            } else {
+                // 즉시 규칙 기반 요약 반환(응답 지연 0ms) + 상위 3개는 백그라운드 비동기로 Gemini 캐싱
+                if (llmBudget.getAndDecrement() > 0) {
+                    aiBriefingService.generateAndCacheBriefingAsync(
+                            row.getScoreId(),
+                            row.getAptName(), row.getUmdNm(), row.getAreaType(),
+                            row.getRecentAvgPrice(),
+                            toDouble(row.getDropRateFromPeak()),
+                            toDouble(row.getJeonseRatio()),
+                            row.getTotalHouseholds(), row.getBuildYear(),
+                            toDouble(row.getParkingPerHousehold()),
+                            row.getNearestSubwayName(), row.getNearestSubwayDistM(),
+                            catalysts
+                    );
+                }
+                briefing = aiBriefingService.generateBriefing(
+                        row.getScoreId(), false,
+                        row.getAptName(), row.getUmdNm(), row.getAreaType(),
+                        row.getRecentAvgPrice(),
+                        toDouble(row.getDropRateFromPeak()),
+                        toDouble(row.getJeonseRatio()),
+                        row.getTotalHouseholds(), row.getBuildYear(),
+                        toDouble(row.getParkingPerHousehold()),
+                        row.getNearestSubwayName(), row.getNearestSubwayDistM(),
+                        catalysts
+                );
+            }
 
             return RankedComplexDto.builder()
                     .rank(rankCounter.getAndIncrement())
