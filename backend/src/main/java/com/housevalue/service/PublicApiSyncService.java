@@ -19,6 +19,8 @@ import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
 import org.xml.sax.InputSource;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
 import javax.xml.parsers.DocumentBuilderFactory;
 import java.io.StringReader;
@@ -42,6 +44,7 @@ public class PublicApiSyncService {
     private final AptTradeHistoryRepository tradeRepository;
     private final AptRentHistoryRepository rentRepository;
     private final AptAreaScoreRepository scoreRepository;
+    private final ObjectMapper objectMapper;
 
     @Transactional
     public SyncResult syncAptTrades(String sggCd, String dealYmd) {
@@ -464,20 +467,31 @@ public class PublicApiSyncService {
                     .build(true)
                     .toUri();
 
-            String listXml = restClient.get().uri(listUri).retrieve().body(String.class);
-            if (listXml == null || listXml.isBlank()) {
+            String listBody = restClient.get().uri(listUri).retrieve().body(String.class);
+            if (listBody == null || listBody.isBlank()) {
                 return new SyncResult(0, targets.size(), "공동주택 목록 응답 없음");
             }
 
-            Document doc = parseXml(listXml);
-            NodeList items = doc.getElementsByTagName("item");
             java.util.Map<String, String> nameToKapt = new java.util.HashMap<>();
-            for (int i = 0; i < items.getLength(); i++) {
-                Element el = (Element) items.item(i);
-                String code = text(el, "kaptCode");
-                String name = normalizeAptName(text(el, "kaptName"));
-                if (!code.isBlank() && !name.isBlank()) {
-                    nameToKapt.putIfAbsent(name, code);
+            if (listBody.trim().startsWith("{")) {
+                Map<String, Object> root = objectMapper.readValue(listBody, new TypeReference<>() {});
+                Object itemsObj = extractNested(root, "response", "body", "items");
+                if (itemsObj instanceof List<?> list) {
+                    for (Object obj : list) {
+                        if (!(obj instanceof Map<?, ?> m)) continue;
+                        String code = m.get("kaptCode") != null ? String.valueOf(m.get("kaptCode")).trim() : "";
+                        String name = normalizeAptName(m.get("kaptName") != null ? String.valueOf(m.get("kaptName")) : "");
+                        if (!code.isBlank() && !name.isBlank()) nameToKapt.putIfAbsent(name, code);
+                    }
+                }
+            } else {
+                Document doc = parseXml(listBody);
+                NodeList items = doc.getElementsByTagName("item");
+                for (int i = 0; i < items.getLength(); i++) {
+                    Element el = (Element) items.item(i);
+                    String code = text(el, "kaptCode");
+                    String name = normalizeAptName(text(el, "kaptName"));
+                    if (!code.isBlank() && !name.isBlank()) nameToKapt.putIfAbsent(name, code);
                 }
             }
 
@@ -487,7 +501,6 @@ public class PublicApiSyncService {
                 String norm = normalizeAptName(c.getAptName());
                 String kaptCode = nameToKapt.get(norm);
                 if (kaptCode == null) {
-                    // 부분 일치 보조 매칭
                     for (var entry : nameToKapt.entrySet()) {
                         if (entry.getKey().contains(norm) || norm.contains(entry.getKey())) {
                             kaptCode = entry.getValue();
@@ -507,34 +520,18 @@ public class PublicApiSyncService {
                             .queryParam("kaptCode", kaptCode)
                             .build(true)
                             .toUri();
-                    String basisXml = restClient.get().uri(basisUri).retrieve().body(String.class);
-                    Integer hh = null;
-                    if (basisXml != null && !basisXml.isBlank()) {
-                        Document bDoc = parseXml(basisXml);
-                        NodeList bItems = bDoc.getElementsByTagName("item");
-                        if (bItems.getLength() > 0) {
-                            String daCnt = text((Element) bItems.item(0), "kaptdaCnt").replace(",", "").trim();
-                            if (!daCnt.isBlank()) hh = Integer.parseInt(daCnt);
-                        }
-                    }
+                    String basisBody = restClient.get().uri(basisUri).retrieve().body(String.class);
+                    Integer hh = extractFieldInt(basisBody, "kaptdaCnt");
 
-                    Integer totalParking = null;
                     URI dtlUri = UriComponentsBuilder.fromUriString(props.getPublicApi().getEndpoints().getAptDetail())
                             .queryParam("serviceKey", serviceKey)
                             .queryParam("kaptCode", kaptCode)
                             .build(true)
                             .toUri();
-                    String dtlXml = restClient.get().uri(dtlUri).retrieve().body(String.class);
-                    if (dtlXml != null && !dtlXml.isBlank()) {
-                        Document dDoc = parseXml(dtlXml);
-                        NodeList dItems = dDoc.getElementsByTagName("item");
-                        if (dItems.getLength() > 0) {
-                            Element dEl = (Element) dItems.item(0);
-                            int ground = parseIntSafe(text(dEl, "kaptdPcnt"));
-                            int under = parseIntSafe(text(dEl, "kaptdPcntu"));
-                            if (ground + under > 0) totalParking = ground + under;
-                        }
-                    }
+                    String dtlBody = restClient.get().uri(dtlUri).retrieve().body(String.class);
+                    int ground = safeZero(extractFieldInt(dtlBody, "kaptdPcnt"));
+                    int under = safeZero(extractFieldInt(dtlBody, "kaptdPcntu"));
+                    Integer totalParking = (ground + under > 0) ? (ground + under) : null;
 
                     if (hh != null && hh > 0) {
                         c.setKaptCode(kaptCode);
@@ -577,6 +574,42 @@ public class PublicApiSyncService {
         } catch (NumberFormatException e) {
             return 0;
         }
+    }
+
+    private int safeZero(Integer v) {
+        return v == null ? 0 : v;
+    }
+
+    private Object extractNested(Map<String, Object> root, String... keys) {
+        Object cur = root;
+        for (String k : keys) {
+            if (cur instanceof Map<?, ?> m) cur = m.get(k);
+            else return null;
+        }
+        return cur;
+    }
+
+    private Integer extractFieldInt(String body, String fieldName) {
+        if (body == null || body.isBlank()) return null;
+        try {
+            if (body.trim().startsWith("{")) {
+                Map<String, Object> root = objectMapper.readValue(body, new TypeReference<>() {});
+                Object item = extractNested(root, "response", "body", "item");
+                if (item instanceof Map<?, ?> m && m.get(fieldName) != null) {
+                    int v = parseIntSafe(String.valueOf(m.get(fieldName)));
+                    return v > 0 ? v : null;
+                }
+            } else {
+                Document doc = parseXml(body);
+                NodeList nl = doc.getElementsByTagName(fieldName);
+                if (nl.getLength() > 0 && nl.item(0) != null) {
+                    int v = parseIntSafe(nl.item(0).getTextContent());
+                    return v > 0 ? v : null;
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return null;
     }
 
     /**
