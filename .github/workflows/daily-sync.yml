@@ -1,0 +1,20 @@
+name: Daily Real Estate Sync (KST 03:00)
+
+on:
+  schedule:
+    # 매일 한국시간(KST) 새벽 3시 = UTC 18:00
+    - cron: '0 18 * * *'
+  workflow_dispatch:
+
+jobs:
+  trigger-sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wake up Render backend & trigger daily auto-sync
+        run: |
+          echo "Waking up Render server..."
+          curl -fsS --retry 3 --retry-delay 15 --max-time 60 "https://housevalue-mhn4.onrender.com/api/admin/sync/status"
+          echo ""
+          echo "Triggering daily real-estate sync (recent 2 months + scores)..."
+          curl -fsS -X POST --max-time 60 "https://housevalue-mhn4.onrender.com/api/admin/sync/auto-now?months=2"
+          echo ""

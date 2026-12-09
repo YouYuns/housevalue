@@ -70,12 +70,14 @@ public class RecommendationService {
                 ? req.getRegionPrefix().trim() + "%"
                 : "%";
 
+        // 실거주 우선: 입지·환승역(38%) + 상품·대장위상·재건축(27%) + 학군·공세권(18%) + 저평가(10%) + 방어력(7%)
+        // 투자 우선:   저평가(32%) + 입지·호재(25%) + 상품·재건축(23%) + 방어력·환금성(15%) + 학군·인프라(5%)
         boolean isInvestment = "INVESTMENT".equalsIgnoreCase(req.getMode());
-        double wPrice = isInvestment ? 0.30 : 0.20;
-        double wLocation = isInvestment ? 0.25 : 0.35;
-        double wProduct = isInvestment ? 0.25 : 0.20;
-        double wDefense = isInvestment ? 0.15 : 0.10;
-        double wInfra = isInvestment ? 0.05 : 0.15;
+        double wPrice = isInvestment ? 0.32 : 0.10;
+        double wLocation = isInvestment ? 0.25 : 0.38;
+        double wProduct = isInvestment ? 0.23 : 0.27;
+        double wDefense = isInvestment ? 0.15 : 0.07;
+        double wInfra = isInvestment ? 0.05 : 0.18;
 
         double growthFactor = Math.pow(1 + req.getHousePriceGrowthRate() / 100.0, req.getYearsLater());
         double annualRate = (req.isPolicyLoanEligible()
@@ -214,6 +216,13 @@ public class RecommendationService {
 
     private List<String> buildCatalystTags(RankedComplexRow row, int currentYear) {
         List<String> tags = new ArrayList<>();
+        if (row.getSubwayLineCount() != null) {
+            if (row.getSubwayLineCount() >= 3) {
+                tags.add("트리플역세권(" + row.getSubwayLineCount() + "노선)");
+            } else if (row.getSubwayLineCount() == 2) {
+                tags.add("더블역세권(환승)");
+            }
+        }
         if (row.getNearestCatalystName() != null
                 && row.getNearestCatalystDistM() != null
                 && row.getNearestCatalystDistM() <= 1500) {
