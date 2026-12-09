@@ -233,6 +233,11 @@ public class ChatParseService {
         dst.setMode(src.getMode());
         dst.setAreaFilter(src.getAreaFilter());
         dst.setRegionPrefix(src.getRegionPrefix());
+        dst.setMinHouseholds(src.getMinHouseholds());
+        dst.setMaxSubwayDistM(src.getMaxSubwayDistM());
+        dst.setMinParking(src.getMinParking());
+        dst.setMaxBuildAge(src.getMaxBuildAge());
+        dst.setElemOnly(src.isElemOnly());
         return dst;
     }
 }

@@ -438,6 +438,147 @@ public class PublicApiSyncService {
         return scoreRepository.recalculateAllAreaScores();
     }
 
+    /**
+     * 국토부 공동주택 단지 목록 + 기본/상세정보 API로 총 세대수·주차대수 보강
+     */
+    @Transactional
+    public SyncResult syncAptMetaBySgg(String sggCd, int maxCount) {
+        String serviceKey = props.getPublicApi().getServiceKey();
+        if (serviceKey == null || serviceKey.isBlank()) {
+            return new SyncResult(0, 0, "PUBLIC_API_SERVICE_KEY 미설정");
+        }
+
+        List<AptComplex> targets = complexRepository.findBySggCdAndTotalHouseholdsIsNull(sggCd);
+        if (targets.isEmpty()) {
+            return new SyncResult(0, 0, "세대수 미입력 단지 없음");
+        }
+
+        int updated = 0;
+        int skipped = 0;
+        try {
+            URI listUri = UriComponentsBuilder.fromUriString(props.getPublicApi().getEndpoints().getAptList())
+                    .queryParam("serviceKey", serviceKey)
+                    .queryParam("sigunguCode", sggCd)
+                    .queryParam("pageNo", 1)
+                    .queryParam("numOfRows", 500)
+                    .build(true)
+                    .toUri();
+
+            String listXml = restClient.get().uri(listUri).retrieve().body(String.class);
+            if (listXml == null || listXml.isBlank()) {
+                return new SyncResult(0, targets.size(), "공동주택 목록 응답 없음");
+            }
+
+            Document doc = parseXml(listXml);
+            NodeList items = doc.getElementsByTagName("item");
+            java.util.Map<String, String> nameToKapt = new java.util.HashMap<>();
+            for (int i = 0; i < items.getLength(); i++) {
+                Element el = (Element) items.item(i);
+                String code = text(el, "kaptCode");
+                String name = normalizeAptName(text(el, "kaptName"));
+                if (!code.isBlank() && !name.isBlank()) {
+                    nameToKapt.putIfAbsent(name, code);
+                }
+            }
+
+            int processed = 0;
+            for (AptComplex c : targets) {
+                if (processed >= maxCount) break;
+                String norm = normalizeAptName(c.getAptName());
+                String kaptCode = nameToKapt.get(norm);
+                if (kaptCode == null) {
+                    // 부분 일치 보조 매칭
+                    for (var entry : nameToKapt.entrySet()) {
+                        if (entry.getKey().contains(norm) || norm.contains(entry.getKey())) {
+                            kaptCode = entry.getValue();
+                            break;
+                        }
+                    }
+                }
+                if (kaptCode == null) {
+                    skipped++;
+                    continue;
+                }
+                processed++;
+
+                try {
+                    URI basisUri = UriComponentsBuilder.fromUriString(props.getPublicApi().getEndpoints().getAptBasis())
+                            .queryParam("serviceKey", serviceKey)
+                            .queryParam("kaptCode", kaptCode)
+                            .build(true)
+                            .toUri();
+                    String basisXml = restClient.get().uri(basisUri).retrieve().body(String.class);
+                    Integer hh = null;
+                    if (basisXml != null && !basisXml.isBlank()) {
+                        Document bDoc = parseXml(basisXml);
+                        NodeList bItems = bDoc.getElementsByTagName("item");
+                        if (bItems.getLength() > 0) {
+                            String daCnt = text((Element) bItems.item(0), "kaptdaCnt").replace(",", "").trim();
+                            if (!daCnt.isBlank()) hh = Integer.parseInt(daCnt);
+                        }
+                    }
+
+                    Integer totalParking = null;
+                    URI dtlUri = UriComponentsBuilder.fromUriString(props.getPublicApi().getEndpoints().getAptDetail())
+                            .queryParam("serviceKey", serviceKey)
+                            .queryParam("kaptCode", kaptCode)
+                            .build(true)
+                            .toUri();
+                    String dtlXml = restClient.get().uri(dtlUri).retrieve().body(String.class);
+                    if (dtlXml != null && !dtlXml.isBlank()) {
+                        Document dDoc = parseXml(dtlXml);
+                        NodeList dItems = dDoc.getElementsByTagName("item");
+                        if (dItems.getLength() > 0) {
+                            Element dEl = (Element) dItems.item(0);
+                            int ground = parseIntSafe(text(dEl, "kaptdPcnt"));
+                            int under = parseIntSafe(text(dEl, "kaptdPcntu"));
+                            if (ground + under > 0) totalParking = ground + under;
+                        }
+                    }
+
+                    if (hh != null && hh > 0) {
+                        c.setKaptCode(kaptCode);
+                        c.setTotalHouseholds(hh);
+                        if (totalParking != null && totalParking > 0) {
+                            c.setTotalParking(totalParking);
+                            c.setParkingPerHousehold(BigDecimal.valueOf((double) totalParking / hh)
+                                    .setScale(2, java.math.RoundingMode.HALF_UP));
+                        }
+                        complexRepository.save(c);
+                        updated++;
+                    } else {
+                        skipped++;
+                    }
+                } catch (Exception e) {
+                    log.warn("Apt meta sync failed for {} ({}): {}", c.getAptName(), kaptCode, e.getMessage());
+                    skipped++;
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Apt list lookup failed for sggCd={}: {}", sggCd, e.getMessage());
+            return new SyncResult(updated, skipped, "공동주택 메타 조회 오류: " + e.getMessage());
+        }
+
+        return new SyncResult(updated, skipped, "공동주택 세대수·주차대수 동기화 완료");
+    }
+
+    private String normalizeAptName(String name) {
+        if (name == null) return "";
+        return name.replaceAll("\\s+", "")
+                .replace("아파트", "")
+                .replaceAll("\\(.*?\\)", "")
+                .trim();
+    }
+
+    private int parseIntSafe(String s) {
+        if (s == null || s.isBlank()) return 0;
+        try {
+            return Integer.parseInt(s.replace(",", "").trim());
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
     private Document parseXml(String xml) throws Exception {
         DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
         factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);

@@ -38,6 +38,11 @@ const DEFAULT_FORM = {
   mode: 'RESIDENCE',
   areaFilter: 'ALL',
   regionPrefix: '',
+  minHouseholds: 0,
+  maxSubwayDistM: 0,
+  minParking: 0,
+  maxBuildAge: 0,
+  elemOnly: false,
 }
 
 const EXAMPLE_PROMPTS = [
@@ -782,6 +787,110 @@ export default function App() {
                 </button>
               </div>
             </div>
+
+            {/* 네이버부동산 스타일 상세 단지 필터 (세대수 · 역세권 · 주차 · 연식 · 초품아) */}
+            <div className="bg-white p-3 rounded-xl border border-slate-200 flex flex-wrap items-center gap-x-4 gap-y-2">
+              <div className="flex items-center gap-1">
+                <span className="text-slate-400 font-semibold mr-0.5">세대수</span>
+                {[
+                  { v: 0, l: '전체' },
+                  { v: 300, l: '300+' },
+                  { v: 500, l: '500+' },
+                  { v: 1000, l: '1000+' },
+                ].map((o) => (
+                  <button
+                    key={o.v}
+                    type="button"
+                    onClick={() => updateField('minHouseholds', o.v)}
+                    className={`px-2 py-1 rounded-lg font-bold transition ${
+                      form.minHouseholds === o.v
+                        ? 'bg-blue-600 text-white'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    {o.l}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-1">
+                <span className="text-slate-400 font-semibold mr-0.5">역세권</span>
+                {[
+                  { v: 0, l: '전체' },
+                  { v: 400, l: '도보 5분' },
+                  { v: 800, l: '도보 10분' },
+                  { v: 1200, l: '도보 15분' },
+                ].map((o) => (
+                  <button
+                    key={o.v}
+                    type="button"
+                    onClick={() => updateField('maxSubwayDistM', o.v)}
+                    className={`px-2 py-1 rounded-lg font-bold transition ${
+                      form.maxSubwayDistM === o.v
+                        ? 'bg-blue-600 text-white'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    {o.l}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-1">
+                <span className="text-slate-400 font-semibold mr-0.5">주차</span>
+                {[
+                  { v: 0, l: '전체' },
+                  { v: 1.0, l: '1.0대+' },
+                  { v: 1.2, l: '1.2대+' },
+                  { v: 1.5, l: '1.5대+' },
+                ].map((o) => (
+                  <button
+                    key={o.v}
+                    type="button"
+                    onClick={() => updateField('minParking', o.v)}
+                    className={`px-2 py-1 rounded-lg font-bold transition ${
+                      form.minParking === o.v
+                        ? 'bg-blue-600 text-white'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    {o.l}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-1">
+                <span className="text-slate-400 font-semibold mr-0.5">연식</span>
+                {[
+                  { v: 0, l: '전체' },
+                  { v: 10, l: '10년 이내' },
+                  { v: 20, l: '20년 이내' },
+                ].map((o) => (
+                  <button
+                    key={o.v}
+                    type="button"
+                    onClick={() => updateField('maxBuildAge', o.v)}
+                    className={`px-2 py-1 rounded-lg font-bold transition ${
+                      form.maxBuildAge === o.v
+                        ? 'bg-blue-600 text-white'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    {o.l}
+                  </button>
+                ))}
+              </div>
+
+              <label className="flex items-center gap-1.5 cursor-pointer font-bold text-indigo-700 ml-auto">
+                <input
+                  type="checkbox"
+                  checked={!!form.elemOnly}
+                  onChange={(e) => updateField('elemOnly', e.target.checked)}
+                  className="accent-indigo-600 w-3.5 h-3.5"
+                />
+                초품아만 보기
+              </label>
+            </div>
           </div>
         </div>
       )}
@@ -1146,7 +1255,7 @@ export default function App() {
                       onClick={(e) => e.stopPropagation()}
                       className="px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold flex items-center gap-1 transition"
                     >
-                      네이버 매물 <ExternalLink className="w-3 h-3" />
+                      네이버 부동산 확인 <ExternalLink className="w-3 h-3" />
                     </a>
                   </div>
                 </div>

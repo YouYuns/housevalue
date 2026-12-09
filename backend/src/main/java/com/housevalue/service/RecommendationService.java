@@ -68,12 +68,19 @@ public class RecommendationService {
                 ? Math.min(req.getMortgageInterestRate(), 3.3)
                 : req.getMortgageInterestRate()) / 100.0;
 
+        int currentYear = Year.now().getValue();
+        int minBuildYear = req.getMaxBuildAge() > 0 ? (currentYear - req.getMaxBuildAge()) : 0;
+
         List<RankedComplexRow> dbRows = scoreRepository.findRankedTopComplexes(
                 minPrice, maxPrice, areaMin, areaMax, sggPrefix,
+                req.getMinHouseholds(),
+                req.getMaxSubwayDistM(),
+                req.getMinParking(),
+                minBuildYear,
+                req.isElemOnly(),
                 wPrice, wLocation, wProduct, wDefense, wInfra, 10
         );
 
-        int currentYear = Year.now().getValue();
         AtomicInteger rankCounter = new AtomicInteger(1);
         AtomicInteger llmBudget = new AtomicInteger(3); // 요청당 미캐싱 상위 3개만 Gemini 호출 후 DB 캐싱
 

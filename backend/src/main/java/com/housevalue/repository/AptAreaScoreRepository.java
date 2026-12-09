@@ -118,6 +118,11 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
             WHERE s.recent_avg_price BETWEEN :minPrice AND :maxPrice
               AND s.area_type BETWEEN :areaMin AND :areaMax
               AND c.sgg_cd LIKE :sggPrefix
+              AND (:minHouseholds = 0 OR COALESCE(c.total_households, 0) >= :minHouseholds)
+              AND (:maxSubwayDistM = 0 OR (c.nearest_subway_dist_m IS NOT NULL AND c.nearest_subway_dist_m <= :maxSubwayDistM))
+              AND (:minParking = 0 OR COALESCE(c.parking_per_household, 0) >= CAST(:minParking AS NUMERIC))
+              AND (:minBuildYear = 0 OR (c.build_year IS NOT NULL AND c.build_year >= :minBuildYear))
+              AND (:elemOnly = FALSE OR (c.nearest_elem_dist_m IS NOT NULL AND c.nearest_elem_dist_m <= 400))
             ORDER BY totalScore DESC, s.trade_count_6m DESC
             LIMIT :limit
             """, nativeQuery = true)
@@ -127,6 +132,11 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
             @Param("areaMin") int areaMin,
             @Param("areaMax") int areaMax,
             @Param("sggPrefix") String sggPrefix,
+            @Param("minHouseholds") int minHouseholds,
+            @Param("maxSubwayDistM") int maxSubwayDistM,
+            @Param("minParking") double minParking,
+            @Param("minBuildYear") int minBuildYear,
+            @Param("elemOnly") boolean elemOnly,
             @Param("wPrice") double wPrice,
             @Param("wLocation") double wLocation,
             @Param("wProduct") double wProduct,

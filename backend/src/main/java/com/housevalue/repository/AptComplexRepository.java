@@ -15,6 +15,8 @@ public interface AptComplexRepository extends JpaRepository<AptComplex, Long> {
 
     Optional<AptComplex> findFirstBySggCdAndUmdNmAndAptName(String sggCd, String umdNm, String aptName);
 
+    List<AptComplex> findBySggCdAndTotalHouseholdsIsNull(String sggCd);
+
     @Modifying
     @Query(value = "UPDATE apt_complex SET location = ST_SetSRID(ST_MakePoint(:lng, :lat), 4326), updated_at = NOW() WHERE id = :id", nativeQuery = true)
     void updateLocation(@Param("id") Long id, @Param("lng") double lng, @Param("lat") double lat);

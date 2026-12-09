@@ -53,4 +53,19 @@ public class SimulateRequest {
 
     /** 지역 필터 (시군구 앞 2자리, 예: "11"=서울, "41"=경기, null/""=전체) */
     private String regionPrefix = "";
+
+    /** 최소 세대수 필터 (0=전체, 300, 500, 1000) */
+    private int minHouseholds = 0;
+
+    /** 최대 지하철역 거리(m) 필터 (0=전체, 400=도보5분, 800=도보10분, 1200=도보15분) */
+    private int maxSubwayDistM = 0;
+
+    /** 최소 세대당 주차대수 필터 (0.0=전체, 1.0, 1.2, 1.5) */
+    private double minParking = 0.0;
+
+    /** 최대 건축 연식(년) 필터 (0=전체, 10=신축, 20=20년이내) */
+    private int maxBuildAge = 0;
+
+    /** 초품아(초등학교 400m 이내)만 보기 */
+    private boolean elemOnly = false;
 }

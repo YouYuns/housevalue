@@ -59,6 +59,17 @@ public class AdminSyncController {
         return Map.of("updatedRows", updated, "message", "5대 스코어 재계산 완료");
     }
 
+    /** 공동주택 기본/상세정보 API로 총 세대수·주차대수 보강 */
+    @PostMapping("/meta")
+    public SyncResult syncMeta(
+            @RequestParam String sggCd,
+            @RequestParam(defaultValue = "40") int limit
+    ) {
+        SyncResult res = syncService.syncAptMetaBySgg(sggCd, limit);
+        syncService.recalculateScores();
+        return res;
+    }
+
     /** 수도권 핵심 15개 구 자동 배치 동기화 즉시 실행 (비동기) */
     @PostMapping("/auto-now")
     public Map<String, Object> triggerAutoSync(@RequestParam(defaultValue = "2") int months) {
