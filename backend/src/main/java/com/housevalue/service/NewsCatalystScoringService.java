@@ -150,7 +150,12 @@ public class NewsCatalystScoringService {
                 %s
                 """.formatted(umdNm, joined);
 
-        String raw = aiBriefingService.callGeminiText(prompt, true);
+        String raw = null;
+        try {
+            raw = aiBriefingService.callGeminiText(prompt, true);
+        } catch (Exception e) {
+            log.warn("[NewsCatalyst] Gemini 호출 실패({}), 키워드 폴백 사용: {}", umdNm, e.getMessage());
+        }
         if (raw == null || raw.isBlank()) {
             return fallbackKeywordEval(headlines);
         }
