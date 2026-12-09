@@ -1,22 +1,40 @@
 package com.housevalue.service;
 
 import com.housevalue.dto.SimulateRequest;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+@Slf4j
 @Service
+@RequiredArgsConstructor
 public class ChatParseService {
+
+    private final AiBriefingService aiBriefingService;
+    private final ObjectMapper objectMapper;
 
     public record ParseResult(SimulateRequest updatedRequest, String assistantReply, List<String> changedTags) {}
 
     public ParseResult parseAndMerge(String message, SimulateRequest base) {
         SimulateRequest req = copy(base != null ? base : new SimulateRequest());
-        List<String> changes = new ArrayList<>();
         String msg = message == null ? "" : message.trim();
+
+        // 1. Gemini LLM 자연어 파싱 우선 시도 (복잡한 문장·맥락 이해)
+        ParseResult llmResult = tryParseWithGemini(msg, req);
+        if (llmResult != null) {
+            return llmResult;
+        }
+
+        // 2. 폴백: 규칙 기반 빠른 파싱
+        List<String> changes = new ArrayList<>();
 
         // 1. 보유 현금 파싱 (예: "현금 1억 2천", "현금 8000", "시드 1.5억", "5천만원")
         Long cash = extractKoreanMoney(msg, "(?:현금|시드|자금|모은\\s*돈|가진\\s*돈)\\s*([0-9.,]+\\s*억(?:\\s*[0-9.,]+\\s*천)?|[0-9.,]+\\s*천(?:\\s*만)?|[0-9.,]+\\s*만?)");
@@ -109,6 +127,56 @@ public class ChatParseService {
                 : String.join(" · ", changes) + " 조건을 반영해 저장하고 TOP 단지를 다시 계산했습니다!";
 
         return new ParseResult(req, reply, changes);
+    }
+
+    private ParseResult tryParseWithGemini(String msg, SimulateRequest current) {
+        if (msg.isBlank()) return null;
+        try {
+            String prompt = String.format(
+                    "너는 한국 아파트 매수 조건 파서다. 사용자의 자연어 입력을 분석해 아래 JSON 스키마로만 응답해라.\n" +
+                    "규칙:\n" +
+                    "- 언급하지 않은 금액/소득/저축은 현재값 유지.\n" +
+                    "- 'N년 뒤/후'를 명시하지 않으면 yearsLater는 반드시 0(현재 기준).\n" +
+                    "- regionPrefix: 서울='11', 경기='41', 인천='28', 수도권 전체=''.\n" +
+                    "- areaFilter: 20평대='59', 30평대='84', 40평대+='101+', 전체='ALL'.\n" +
+                    "- mode: 실거주='RESIDENCE', 투자/상승='INVESTMENT'.\n" +
+                    "- 신생아 특례/신혼/디딤돌/정책대출 언급 시 policyLoanEligible=true.\n" +
+                    "- assistantReply: 변경된 조건을 친근한 한국어 1문장으로 요약.\n" +
+                    "현재값: cashManwon=%d, annualIncomeManwon=%d, monthlySavingManwon=%d, regionPrefix='%s', areaFilter='%s', firstTimeBuyer=%s, policyLoanEligible=%s, mode='%s'\n" +
+                    "사용자 입력: \"%s\"\n" +
+                    "반환 JSON 키: cashManwon(int), annualIncomeManwon(int), monthlySavingManwon(int), yearsLater(int), regionPrefix(string), areaFilter(string), firstTimeBuyer(bool), policyLoanEligible(bool), mode(string), assistantReply(string)",
+                    current.getCashManwon(), current.getAnnualIncomeManwon(), current.getMonthlySavingManwon(),
+                    current.getRegionPrefix(), current.getAreaFilter(), current.isFirstTimeBuyer(),
+                    current.isPolicyLoanEligible(), current.getMode(), msg.replace("\"", "'")
+            );
+
+            String raw = aiBriefingService.callGeminiText(prompt, true);
+            if (raw == null || raw.isBlank()) return null;
+
+            Map<String, Object> parsed = objectMapper.readValue(raw, new TypeReference<>() {});
+            SimulateRequest next = copy(current);
+
+            if (parsed.get("cashManwon") instanceof Number n && n.longValue() > 0) next.setCashManwon(n.longValue());
+            if (parsed.get("annualIncomeManwon") instanceof Number n && n.longValue() > 0) next.setAnnualIncomeManwon(n.longValue());
+            if (parsed.get("monthlySavingManwon") instanceof Number n && n.longValue() >= 0) next.setMonthlySavingManwon(n.longValue());
+            if (parsed.get("yearsLater") instanceof Number n) next.setYearsLater(Math.max(0, Math.min(10, n.intValue())));
+            if (parsed.get("regionPrefix") instanceof String s) next.setRegionPrefix(s);
+            if (parsed.get("areaFilter") instanceof String s) next.setAreaFilter(s);
+            if (parsed.get("firstTimeBuyer") instanceof Boolean b) next.setFirstTimeBuyer(b);
+            if (parsed.get("policyLoanEligible") instanceof Boolean b) next.setPolicyLoanEligible(b);
+            if (parsed.get("mode") instanceof String s && ("INVESTMENT".equalsIgnoreCase(s) || "RESIDENCE".equalsIgnoreCase(s))) {
+                next.setMode(s.toUpperCase());
+            }
+
+            String reply = parsed.get("assistantReply") instanceof String s && !s.isBlank()
+                    ? s.trim()
+                    : "AI가 입력하신 조건을 반영해 최신 아파트 TOP 10을 다시 계산했어요!";
+
+            return new ParseResult(next, reply, List.of("AI 분석 완료"));
+        } catch (Exception e) {
+            log.warn("Gemini chat parse failed, falling back to regex: {}", e.getMessage());
+            return null;
+        }
     }
 
     private Long extractKoreanMoney(String text, String regex) {

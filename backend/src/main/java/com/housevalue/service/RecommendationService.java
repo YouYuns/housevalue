@@ -75,29 +75,34 @@ public class RecommendationService {
 
         int currentYear = Year.now().getValue();
         AtomicInteger rankCounter = new AtomicInteger(1);
+        AtomicInteger llmBudget = new AtomicInteger(3); // 요청당 미캐싱 상위 3개만 Gemini 호출 후 DB 캐싱
 
         List<RankedComplexDto> complexes = dbRows.stream().map(row -> {
             long projectedPrice = Math.round(row.getRecentAvgPrice() * growthFactor);
             long neededLoan = Math.max(0, Math.round(projectedPrice * 1.025) - budget.getProjectedCashManwon());
             long monthlyPay = budgetService.calculateMonthlyPayment(neededLoan, annualRate, 360);
 
-            String briefing = (row.getAiSummary() != null && !row.getAiSummary().isBlank())
+            List<String> catalysts = buildCatalystTags(row, currentYear);
+            Integer catDist = (row.getNearestCatalystDistM() != null && row.getNearestCatalystDistM() <= 2000)
+                    ? row.getNearestCatalystDistM()
+                    : null;
+            String catName = catDist != null ? row.getNearestCatalystName() : null;
+
+            boolean hasCachedSummary = row.getAiSummary() != null && !row.getAiSummary().isBlank();
+            boolean allowLlm = !hasCachedSummary && llmBudget.getAndDecrement() > 0;
+            String briefing = hasCachedSummary
                     ? row.getAiSummary()
                     : aiBriefingService.generateBriefing(
+                    row.getScoreId(), allowLlm,
                     row.getAptName(), row.getUmdNm(), row.getAreaType(),
                     row.getRecentAvgPrice(),
                     toDouble(row.getDropRateFromPeak()),
                     toDouble(row.getJeonseRatio()),
                     row.getTotalHouseholds(), row.getBuildYear(),
                     toDouble(row.getParkingPerHousehold()),
-                    row.getNearestSubwayName(), row.getNearestSubwayDistM()
+                    row.getNearestSubwayName(), row.getNearestSubwayDistM(),
+                    catalysts
             );
-
-            List<String> catalysts = buildCatalystTags(row, currentYear);
-            Integer catDist = (row.getNearestCatalystDistM() != null && row.getNearestCatalystDistM() <= 2000)
-                    ? row.getNearestCatalystDistM()
-                    : null;
-            String catName = catDist != null ? row.getNearestCatalystName() : null;
 
             return RankedComplexDto.builder()
                     .rank(rankCounter.getAndIncrement())

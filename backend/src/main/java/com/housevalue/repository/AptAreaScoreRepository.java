@@ -14,6 +14,10 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
 
     Optional<AptAreaScore> findByComplexIdAndAreaType(Long complexId, Short areaType);
 
+    @Modifying
+    @Query(value = "UPDATE apt_area_score SET ai_summary = :summary, ai_summary_updated_at = NOW() WHERE id = :id", nativeQuery = true)
+    void updateAiSummary(@Param("id") Long id, @Param("summary") String summary);
+
     interface RankedComplexRow {
         Long getScoreId();
         Long getComplexId();

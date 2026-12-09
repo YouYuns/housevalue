@@ -1,10 +1,13 @@
 package com.housevalue.service;
 
 import com.housevalue.config.HouseValueProperties;
+import com.housevalue.repository.AptAreaScoreRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestClient;
 
 import java.util.List;
@@ -17,9 +20,12 @@ public class AiBriefingService {
 
     private final RestClient restClient;
     private final HouseValueProperties props;
+    private final AptAreaScoreRepository scoreRepository;
 
     @SuppressWarnings("unchecked")
     public String generateBriefing(
+            Long scoreId,
+            boolean allowLlmCall,
             String aptName,
             String umdNm,
             Short areaType,
@@ -30,17 +36,24 @@ public class AiBriefingService {
             Short buildYear,
             Double parkingPerHh,
             String subwayName,
-            Integer subwayDistM
+            Integer subwayDistM,
+            List<String> catalystTags
     ) {
         String apiKey = props.getGemini().getApiKey();
-        if (apiKey == null || apiKey.isBlank()) {
+        if (!allowLlmCall || apiKey == null || apiKey.isBlank()) {
             return buildRuleBasedBriefing(aptName, areaType, recentAvgPrice, dropRate, jeonseRatio, households, buildYear, parkingPerHh, subwayName, subwayDistM);
         }
 
         try {
+            String tagsStr = (catalystTags != null && !catalystTags.isEmpty())
+                    ? String.join(", ", catalystTags)
+                    : "특이 호재 없음";
+
             String prompt = String.format(
-                    "너는 한국 부동산 데이터 분석가다. 아래 아파트 단지 데이터를 보고 장점 2가지와 주의할 단점 1가지를 한국어 2문장(110자 이내)으로 핵심만 요약해라.\n" +
-                    "단지: %s (%s, 전용 %d㎡), 최근 시세: %d만원, 전고점 대비 하락률: %.1f%%, 전세가율: %s, 세대수: %s, 준공: %s년, 주차: %s, 역: %s(%sm)",
+                    "너는 한국 아파트 전문 부동산 애널리스트다. 아래 실거래·입지·호재 데이터를 바탕으로 " +
+                    "① 핵심 장점·호재 1문장, ② 매수 전 꼭 체크할 리스크 1문장 — 총 2문장(공백 포함 120자 이내, 자연스러운 해요체)으로 요약해라.\n" +
+                    "단지: %s (%s, 전용 %d㎡), 최신 실거래가: %d만원, 전고점 대비 하락률: %.1f%%, 전세가율: %s, " +
+                    "세대수: %s, 준공: %s년, 주차: %s, 최근접역: %s(%sm), 호재태그: %s",
                     aptName, umdNm, areaType, recentAvgPrice,
                     dropRate != null ? dropRate : 0.0,
                     jeonseRatio != null ? String.format("%.1f%%", jeonseRatio) : "정보없음",
@@ -48,38 +61,69 @@ public class AiBriefingService {
                     buildYear != null ? buildYear : "미상",
                     parkingPerHh != null ? parkingPerHh + "대" : "정보없음",
                     subwayName != null ? subwayName : "미상",
-                    subwayDistM != null ? subwayDistM : "미상"
+                    subwayDistM != null ? subwayDistM : "미상",
+                    tagsStr
             );
 
-            String url = String.format(
-                    "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent?key=%s",
-                    props.getGemini().getModel(), apiKey
-            );
-
-            Map<String, Object> body = Map.of(
-                    "contents", List.of(Map.of("parts", List.of(Map.of("text", prompt))))
-            );
-
-            Map<String, Object> res = restClient.post()
-                    .uri(url)
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(body)
-                    .retrieve()
-                    .body(Map.class);
-
-            if (res != null && res.get("candidates") instanceof List<?> candidates && !candidates.isEmpty()) {
-                Map<String, Object> c0 = (Map<String, Object>) candidates.get(0);
-                Map<String, Object> content = (Map<String, Object>) c0.get("content");
-                List<Map<String, Object>> parts = (List<Map<String, Object>>) content.get("parts");
-                if (parts != null && !parts.isEmpty()) {
-                    return String.valueOf(parts.get(0).get("text")).trim();
+            String text = callGeminiText(prompt, false);
+            if (text != null && !text.isBlank()) {
+                if (scoreId != null) {
+                    saveSummaryQuietly(scoreId, text);
                 }
+                return text;
             }
         } catch (Exception e) {
             log.warn("Gemini API briefing failed for {}: {}", aptName, e.getMessage());
         }
 
         return buildRuleBasedBriefing(aptName, areaType, recentAvgPrice, dropRate, jeonseRatio, households, buildYear, parkingPerHh, subwayName, subwayDistM);
+    }
+
+    @SuppressWarnings("unchecked")
+    public String callGeminiText(String prompt, boolean jsonMode) {
+        String apiKey = props.getGemini().getApiKey();
+        if (apiKey == null || apiKey.isBlank()) return null;
+
+        String url = String.format(
+                "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent?key=%s",
+                props.getGemini().getModel(), apiKey.trim()
+        );
+
+        Map<String, Object> body = jsonMode
+                ? Map.of(
+                        "contents", List.of(Map.of("parts", List.of(Map.of("text", prompt)))),
+                        "generationConfig", Map.of("responseMimeType", "application/json", "temperature", 0.1)
+                )
+                : Map.of(
+                        "contents", List.of(Map.of("parts", List.of(Map.of("text", prompt)))),
+                        "generationConfig", Map.of("temperature", 0.3, "maxOutputTokens", 220)
+                );
+
+        Map<String, Object> res = restClient.post()
+                .uri(url)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body)
+                .retrieve()
+                .body(Map.class);
+
+        if (res != null && res.get("candidates") instanceof List<?> candidates && !candidates.isEmpty()) {
+            Map<String, Object> c0 = (Map<String, Object>) candidates.get(0);
+            Map<String, Object> content = (Map<String, Object>) c0.get("content");
+            List<Map<String, Object>> parts = (List<Map<String, Object>>) content.get("parts");
+            if (parts != null && !parts.isEmpty() && parts.get(0).get("text") != null) {
+                return String.valueOf(parts.get(0).get("text")).trim();
+            }
+        }
+        return null;
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void saveSummaryQuietly(Long scoreId, String summary) {
+        try {
+            scoreRepository.updateAiSummary(scoreId, summary);
+        } catch (Exception e) {
+            log.warn("Failed to cache ai_summary for scoreId={}: {}", scoreId, e.getMessage());
+        }
     }
 
     private String buildRuleBasedBriefing(
