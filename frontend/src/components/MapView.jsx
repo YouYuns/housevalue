@@ -97,6 +97,7 @@ export default function MapView({ complexes, selectedId, onSelect }) {
   const mapRef = useRef(null)
   const overlaysRef = useRef([])
   const userMarkerRef = useRef(null)
+  const hasUserLocationRef = useRef(false)
   const [mapReady, setMapReady] = useState(false)
   const [engine, setEngine] = useState(null)
   const [mapType, setMapType] = useState('ROADMAP') // 'ROADMAP' | 'HYBRID'
@@ -113,6 +114,7 @@ export default function MapView({ complexes, selectedId, onSelect }) {
           setLocating(false)
           return
         }
+        hasUserLocationRef.current = true
         if (engineRef.current === 'kakao' && window.kakao?.maps) {
           const maps = window.kakao.maps
           const latLng = new maps.LatLng(lat, lng)
@@ -283,7 +285,7 @@ export default function MapView({ complexes, selectedId, onSelect }) {
         bounds.extend(pos)
       })
 
-      if (!selectedId) {
+      if (!selectedId && !hasUserLocationRef.current) {
         map.setBounds(bounds, 56, 56, 56, 56)
       }
       return
@@ -318,7 +320,7 @@ export default function MapView({ complexes, selectedId, onSelect }) {
         bounds.push([c.lat, c.lng])
       })
 
-      if (bounds.length > 0 && !selectedId) {
+      if (bounds.length > 0 && !selectedId && !hasUserLocationRef.current) {
         map.fitBounds(bounds, { padding: [56, 56], maxZoom: 13 })
       }
     }
@@ -342,6 +344,19 @@ export default function MapView({ complexes, selectedId, onSelect }) {
     }
   }, [selectedId, complexes, mapReady])
 
+  const fitAllComplexes = () => {
+    const map = mapRef.current
+    const valid = (complexes || []).filter((c) => c.lat != null && c.lng != null)
+    if (!map || valid.length === 0) return
+    if (engineRef.current === 'kakao' && window.kakao?.maps) {
+      const bounds = new window.kakao.maps.LatLngBounds()
+      valid.forEach((c) => bounds.extend(new window.kakao.maps.LatLng(c.lat, c.lng)))
+      map.setBounds(bounds, 56, 56, 56, 56)
+    } else if (engineRef.current === 'leaflet') {
+      map.fitBounds(valid.map((c) => [c.lat, c.lng]), { padding: [56, 56], maxZoom: 13 })
+    }
+  }
+
   const validCount = (complexes || []).filter((c) => c.lat != null && c.lng != null).length
 
   return (
@@ -355,15 +370,27 @@ export default function MapView({ complexes, selectedId, onSelect }) {
         </div>
       )}
 
-      {/* 좌측 하단 내 위치로 이동 버튼 */}
-      <button
-        type="button"
-        onClick={moveToUserLocation}
-        title="내 현재 위치로 이동"
-        className="absolute bottom-3 left-3 z-20 px-2.5 py-1.5 rounded-xl bg-white/95 backdrop-blur border border-slate-200 shadow-md text-[11px] font-bold text-slate-700 hover:bg-blue-50 hover:text-blue-600 flex items-center gap-1 transition"
-      >
-        <span>{locating ? '위치 찾는 중...' : '📍 내 위치'}</span>
-      </button>
+      {/* 좌측 하단 내 위치 / 추천 전체 보기 버튼 */}
+      <div className="absolute bottom-3 left-3 z-20 flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={moveToUserLocation}
+          title="내 현재 위치로 이동"
+          className="px-2.5 py-1.5 rounded-xl bg-white/95 backdrop-blur border border-slate-200 shadow-md text-[11px] font-bold text-slate-700 hover:bg-blue-50 hover:text-blue-600 flex items-center gap-1 transition"
+        >
+          <span>{locating ? '위치 찾는 중...' : '📍 내 위치'}</span>
+        </button>
+        {validCount > 0 && (
+          <button
+            type="button"
+            onClick={fitAllComplexes}
+            title="추천 단지 전체 보기"
+            className="px-2.5 py-1.5 rounded-xl bg-white/95 backdrop-blur border border-slate-200 shadow-md text-[11px] font-bold text-slate-700 hover:bg-blue-50 hover:text-blue-600 flex items-center gap-1 transition"
+          >
+            <span>🗺️ 추천 전체</span>
+          </button>
+        )}
+      </div>
 
       {/* 우측 상단 카카오맵 일반/스카이뷰 전환 */}
       {engine === 'kakao' && (
