@@ -438,6 +438,9 @@ public class PublicApiSyncService {
 
     @Transactional
     public int recalculateScores() {
+        scoreRepository.reclassifyTradeAreaTypes();
+        scoreRepository.reclassifyRentAreaTypes();
+        scoreRepository.deleteStaleAreaScores();
         return scoreRepository.recalculateAllAreaScores();
     }
 
@@ -770,12 +773,13 @@ public class PublicApiSyncService {
     }
 
     private short toAreaBucket(double excluUseAr) {
-        if (excluUseAr < 50) return 45;
-        if (excluUseAr < 68) return 59;
-        if (excluUseAr < 79) return 74;
-        if (excluUseAr < 95) return 84;
-        if (excluUseAr < 110) return 101;
-        return 114;
+        if (excluUseAr < 45) return 39;   // 10평대 (약 16~18평)
+        if (excluUseAr < 55) return 49;   // 20평형 (약 20~22평)
+        if (excluUseAr < 68) return 59;   // 24~25평형 (국민소형)
+        if (excluUseAr < 79) return 74;   // 29~30평형
+        if (excluUseAr < 95) return 84;   // 33~34평형 (국민평형)
+        if (excluUseAr < 110) return 101; // 40평형
+        return 114;                       // 45평형+
     }
 
     private String sha256(String input) {

@@ -41,6 +41,7 @@ export default function App() {
     '가진 돈과 연봉을 편하게 입력하거나 직접 조절해 보세요.'
   )
   const [showFilters, setShowFilters] = useState(false)
+  const [areaUnit, setAreaUnit] = useState('pyeong') // 'pyeong' | 'sqm'
   const [mobileTab, setMobileTab] = useState('MAP')
   const [result, setResult] = useState(() => {
     try {
@@ -358,7 +359,13 @@ export default function App() {
       </section>
 
       {showFilters && (
-        <FilterPanel form={form} onUpdateField={updateField} onSelectPolicy={selectPolicy} />
+        <FilterPanel
+          form={form}
+          onUpdateField={updateField}
+          onSelectPolicy={selectPolicy}
+          areaUnit={areaUnit}
+          onToggleAreaUnit={() => setAreaUnit((u) => (u === 'pyeong' ? 'sqm' : 'pyeong'))}
+        />
       )}
 
       {/* 모바일 전용 [지도 보기 | 목록 보기] 전환 바 */}
@@ -449,7 +456,7 @@ export default function App() {
               </div>
             )}
 
-            <MapView complexes={complexes} selectedId={selectedId} onSelect={setSelectedId} />
+            <MapView complexes={complexes} selectedId={selectedId} onSelect={setSelectedId} areaUnit={areaUnit} />
 
             {/* 모바일 하단 선택 단지 미리보기 카드 */}
             {selectedComplex && (
@@ -465,7 +472,7 @@ export default function App() {
                       </span>
                     </div>
                     <div className="text-[11px] text-slate-500 mt-0.5">
-                      {selectedComplex.umdNm} · {toPyeongLabel(selectedComplex.areaType)} · 가치 {selectedComplex.totalScore}점
+                      {selectedComplex.umdNm} · {toPyeongLabel(selectedComplex.areaType, areaUnit)} · 가치 {selectedComplex.totalScore}점
                     </div>
                   </div>
                   <button
@@ -514,21 +521,31 @@ export default function App() {
                 {form.mode === 'INVESTMENT' ? '저평가 · 가치상승 기준' : '역세권 · 살기 좋은 기준'}
               </p>
             </div>
-            {loading ? (
-              <span className="text-xs font-bold text-blue-600 flex items-center gap-1">
-                <RefreshCw className="w-3 h-3 animate-spin" />
-                불러오는 중
-              </span>
-            ) : (
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => runSimulation(form)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition"
-                title="새로고침"
+                onClick={() => setAreaUnit((u) => (u === 'pyeong' ? 'sqm' : 'pyeong'))}
+                className="px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-200 text-[11px] font-bold text-slate-700 hover:text-blue-700 transition"
+                title="평 / ㎡ 단위 전환"
               >
-                <RefreshCw className="w-3.5 h-3.5" />
+                {areaUnit === 'pyeong' ? '평 ⇄ ㎡' : '㎡ ⇄ 평'}
               </button>
-            )}
+              {loading ? (
+                <span className="text-xs font-bold text-blue-600 flex items-center gap-1">
+                  <RefreshCw className="w-3 h-3 animate-spin" />
+                  불러오는 중
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => runSimulation(form)}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition"
+                  title="새로고침"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="flex-1 overflow-y-auto space-y-2.5 pr-0.5">
@@ -578,6 +595,7 @@ export default function App() {
                 key={`${c.complexId}-${c.areaType}`}
                 complex={c}
                 isSelected={c.complexId === selectedId}
+                areaUnit={areaUnit}
                 onSelect={() => {
                   setSelectedId(c.complexId)
                   setMobileTab('MAP')

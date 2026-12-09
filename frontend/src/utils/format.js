@@ -39,11 +39,13 @@ export const REGION_OPTIONS = [
 ]
 
 export const AREA_OPTIONS = [
-  { value: 'ALL', label: '10~30평대' },
-  { value: '45', label: '10평대' },
-  { value: '59', label: '20평대' },
-  { value: '84', label: '30평대' },
-  { value: '101+', label: '40평대+' },
+  { value: 'ALL', label: '10~30평대', sqmLabel: '39~84㎡' },
+  { value: '39', label: '10평대', sqmLabel: '~44㎡' },
+  { value: '49', label: '20평', sqmLabel: '49㎡' },
+  { value: '59', label: '24평', sqmLabel: '59㎡' },
+  { value: '20s', label: '20평대 전체', sqmLabel: '49~59㎡' },
+  { value: '84', label: '30평대', sqmLabel: '74~84㎡' },
+  { value: '101+', label: '40평대+', sqmLabel: '101㎡+' },
 ]
 
 export const POLICY_OPTIONS = [
@@ -63,12 +65,36 @@ export function formatMoney(manwon) {
   return `${eok}억 ${rest.toLocaleString()}만`
 }
 
-export function toPyeongLabel(areaType) {
+export function toApproxPyeong(areaType) {
+  if (!areaType) return null
+  if (areaType <= 44) return 17
+  if (areaType <= 54) return 20
+  if (areaType <= 67) return 24
+  if (areaType <= 78) return 30
+  if (areaType <= 94) return 33
+  if (areaType <= 109) return 40
+  return 45
+}
+
+export function formatArea(areaType, unit = 'pyeong') {
   if (!areaType) return ''
-  if (areaType <= 50) return '10평대(초소형)'
-  if (areaType <= 68) return '20평대'
-  if (areaType <= 92) return '30평대'
-  return '40평대+'
+  const py = toApproxPyeong(areaType)
+  const pyText = py >= 45 ? '45평+' : `${py}평`
+  if (unit === 'sqm') {
+    return `전용 ${areaType}㎡ (약 ${pyText})`
+  }
+  return `${pyText}형 (전용 ${areaType}㎡)`
+}
+
+export function formatAreaShort(areaType, unit = 'pyeong') {
+  if (!areaType) return ''
+  const py = toApproxPyeong(areaType)
+  if (unit === 'sqm') return `${areaType}㎡`
+  return py >= 45 ? '45평+' : `${py}평`
+}
+
+export function toPyeongLabel(areaType, unit = 'pyeong') {
+  return formatArea(areaType, unit)
 }
 
 export function toWalkMin(distM) {

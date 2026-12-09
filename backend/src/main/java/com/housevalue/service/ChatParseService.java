@@ -85,19 +85,25 @@ public class ChatParseService {
             changes.add("지역: 전체");
         }
 
-        // 6. 평형 파싱
-        if (msg.contains("10평") || msg.contains("45")) {
-            req.setAreaFilter("45");
-            changes.add("평형: 10평대");
-        } else if (msg.contains("20평") || msg.contains("59")) {
+        // 6. 평형 파싱 (20평=49㎡, 24평=59㎡ 세분화 지원)
+        if (msg.contains("10평") || msg.contains("39㎡") || msg.contains("45㎡")) {
+            req.setAreaFilter("39");
+            changes.add("평형: 10평대(~44㎡)");
+        } else if (msg.contains("20평대")) {
+            req.setAreaFilter("20s");
+            changes.add("평형: 20평대(49~59㎡)");
+        } else if (msg.contains("20평") || msg.contains("21평") || msg.contains("22평") || msg.contains("49")) {
+            req.setAreaFilter("49");
+            changes.add("평형: 20평(49㎡)");
+        } else if (msg.contains("24평") || msg.contains("25평") || msg.contains("59")) {
             req.setAreaFilter("59");
-            changes.add("평형: 20평대");
-        } else if (msg.contains("30평") || msg.contains("84") || msg.contains("국평")) {
+            changes.add("평형: 24평(59㎡)");
+        } else if (msg.contains("30평") || msg.contains("33평") || msg.contains("34평") || msg.contains("84") || msg.contains("국평")) {
             req.setAreaFilter("84");
-            changes.add("평형: 30평대");
+            changes.add("평형: 30평대(74~84㎡)");
         } else if (msg.contains("40평") || msg.contains("대형")) {
             req.setAreaFilter("101+");
-            changes.add("평형: 40평+");
+            changes.add("평형: 40평대+");
         } else if (msg.contains("모든 평형") || msg.contains("평형 상관")) {
             req.setAreaFilter("ALL");
             changes.add("평형: 전체");
@@ -158,7 +164,7 @@ public class ChatParseService {
                     "- 언급하지 않은 금액/소득/저축은 현재값 유지.\n" +
                     "- 'N년 뒤/후'를 명시하지 않으면 yearsLater는 반드시 0(현재 기준).\n" +
                     "- regionPrefix: 서울='11', 경기='41', 인천='28', 수도권 전체=''.\n" +
-                    "- areaFilter: 10평대='45', 20평대='59', 30평대='84', 40평대+='101+', 전체='ALL'.\n" +
+                    "- areaFilter: 10평대='39', 20평(49㎡)='49', 24~25평(59㎡)='59', 20평대 전체='20s', 30평대(74~84㎡)='84', 40평대+='101+', 전체='ALL'.\n" +
                     "- mode: 실거주='RESIDENCE', 투자/상승='INVESTMENT'.\n" +
                     "- loanPolicyCode: 신생아특례='NEWBORN_SPECIAL', 신혼부부디딤돌='NEWLYWED_DIDIMDOL', 생애최초디딤돌='FIRST_HOME_DIDIMDOL', 보금자리론='BOGEUMJARI', 시중주담대='STANDARD_MORTGAGE', 미언급시 현재값 유지.\n" +
                     "- assistantReply: 변경된 조건을 친근한 한국어 1문장으로 요약.\n" +

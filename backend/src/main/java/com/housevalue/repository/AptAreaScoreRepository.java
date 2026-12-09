@@ -18,6 +18,66 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
     @Query(value = "UPDATE apt_area_score SET ai_summary = :summary, ai_summary_updated_at = NOW() WHERE id = :id", nativeQuery = true)
     void updateAiSummary(@Param("id") Long id, @Param("summary") String summary);
 
+    @Modifying
+    @Query(value = """
+            UPDATE apt_trade_history
+            SET area_type = CASE
+                WHEN exclu_use_ar < 45 THEN 39
+                WHEN exclu_use_ar < 55 THEN 49
+                WHEN exclu_use_ar < 68 THEN 59
+                WHEN exclu_use_ar < 79 THEN 74
+                WHEN exclu_use_ar < 95 THEN 84
+                WHEN exclu_use_ar < 110 THEN 101
+                ELSE 114
+            END
+            WHERE area_type <> CASE
+                WHEN exclu_use_ar < 45 THEN 39
+                WHEN exclu_use_ar < 55 THEN 49
+                WHEN exclu_use_ar < 68 THEN 59
+                WHEN exclu_use_ar < 79 THEN 74
+                WHEN exclu_use_ar < 95 THEN 84
+                WHEN exclu_use_ar < 110 THEN 101
+                ELSE 114
+            END
+            """, nativeQuery = true)
+    int reclassifyTradeAreaTypes();
+
+    @Modifying
+    @Query(value = """
+            UPDATE apt_rent_history
+            SET area_type = CASE
+                WHEN exclu_use_ar < 45 THEN 39
+                WHEN exclu_use_ar < 55 THEN 49
+                WHEN exclu_use_ar < 68 THEN 59
+                WHEN exclu_use_ar < 79 THEN 74
+                WHEN exclu_use_ar < 95 THEN 84
+                WHEN exclu_use_ar < 110 THEN 101
+                ELSE 114
+            END
+            WHERE area_type <> CASE
+                WHEN exclu_use_ar < 45 THEN 39
+                WHEN exclu_use_ar < 55 THEN 49
+                WHEN exclu_use_ar < 68 THEN 59
+                WHEN exclu_use_ar < 79 THEN 74
+                WHEN exclu_use_ar < 95 THEN 84
+                WHEN exclu_use_ar < 110 THEN 101
+                ELSE 114
+            END
+            """, nativeQuery = true)
+    int reclassifyRentAreaTypes();
+
+    @Modifying
+    @Query(value = """
+            DELETE FROM apt_area_score s
+            WHERE NOT EXISTS (
+                SELECT 1 FROM apt_trade_history t
+                WHERE t.complex_id = s.complex_id
+                  AND t.area_type = s.area_type
+                  AND t.is_canceled = FALSE
+            )
+            """, nativeQuery = true)
+    int deleteStaleAreaScores();
+
     interface RankedComplexRow {
         Long getScoreId();
         Long getComplexId();

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
+import { formatAreaShort } from '../utils/format'
 
 const KAKAO_JS_KEY = (import.meta.env.VITE_KAKAO_JS_KEY || '').trim()
 
@@ -50,9 +51,10 @@ function escapeHtml(str) {
  * - 위: 순위 + 단지명 (말줄임)
  * - 아래: 굵은 가격 + 하단 말풍선 꼬리
  */
-function buildPinHtml(c, isSelected, isTop3) {
+function buildPinHtml(c, isSelected, isTop3, areaUnit = 'pyeong') {
   const name = escapeHtml(c.aptName)
   const priceText = formatEok(c.projectedPriceManwon || c.recentAvgPriceManwon)
+  const areaShort = formatAreaShort(c.areaType, areaUnit)
 
   const headerBg = isSelected
     ? 'bg-blue-700 text-white'
@@ -80,8 +82,9 @@ function buildPinHtml(c, isSelected, isTop3) {
           <span class="opacity-90">${c.rank}위</span>
           <span class="max-w-[84px] truncate">${name}</span>
         </div>
-        <div class="px-2 py-0.5 text-center text-[12px] font-black tracking-tight leading-snug ${bodyBg}">
-          ${priceText}
+        <div class="px-2 py-0.5 text-center text-[12px] font-black tracking-tight leading-snug ${bodyBg} flex items-center justify-center gap-1">
+          <span>${priceText}</span>
+          ${areaShort ? `<span class="text-[9px] font-bold opacity-75">${areaShort}</span>` : ''}
         </div>
       </div>
       <div style="width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:6px solid ${tailBorderColor};margin-top:-1px;position:relative;">
@@ -91,7 +94,7 @@ function buildPinHtml(c, isSelected, isTop3) {
   `
 }
 
-export default function MapView({ complexes, selectedId, onSelect }) {
+export default function MapView({ complexes, selectedId, onSelect, areaUnit = 'pyeong' }) {
   const containerRef = useRef(null)
   const engineRef = useRef(null) // 'kakao' | 'leaflet'
   const mapRef = useRef(null)
@@ -263,7 +266,7 @@ export default function MapView({ complexes, selectedId, onSelect }) {
         const baseZ = isSelected ? 200 : isTop3 ? 40 - c.rank : 20 - c.rank
 
         const wrapper = document.createElement('div')
-        wrapper.innerHTML = buildPinHtml(c, isSelected, isTop3)
+        wrapper.innerHTML = buildPinHtml(c, isSelected, isTop3, areaUnit)
 
         const overlay = new maps.CustomOverlay({
           position: pos,
@@ -305,7 +308,7 @@ export default function MapView({ complexes, selectedId, onSelect }) {
 
         const icon = L.divIcon({
           className: 'custom-price-pin',
-          html: `<div style="transform: translate(-50%, -100%); width: max-content;">${buildPinHtml(c, isSelected, isTop3)}</div>`,
+          html: `<div style="transform: translate(-50%, -100%); width: max-content;">${buildPinHtml(c, isSelected, isTop3, areaUnit)}</div>`,
           iconSize: [0, 0],
         })
 
@@ -324,7 +327,7 @@ export default function MapView({ complexes, selectedId, onSelect }) {
         map.fitBounds(bounds, { padding: [56, 56], maxZoom: 13 })
       }
     }
-  }, [complexes, selectedId, onSelect, mapReady])
+  }, [complexes, selectedId, onSelect, mapReady, areaUnit])
 
   // 4. 선택된 단지로 이동
   useEffect(() => {

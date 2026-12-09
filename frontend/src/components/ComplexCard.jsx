@@ -1,11 +1,12 @@
 import React from 'react'
 import { ExternalLink, Building2, Train, Car } from 'lucide-react'
-import { formatMoney, toPyeongLabel, toWalkMin } from '../utils/format'
+import { formatMoney, formatArea, toWalkMin } from '../utils/format'
 
 export default function ComplexCard({
   complex: c,
   isSelected,
   onSelect,
+  areaUnit = 'pyeong',
   publicPrice,
   infra,
   news,
@@ -35,7 +36,7 @@ export default function ComplexCard({
             <span className="font-extrabold text-[15px] text-slate-900 truncate">{c.aptName}</span>
           </div>
           <div className="text-xs text-slate-500 mt-1">
-            {c.umdNm} · {toPyeongLabel(c.areaType)}({c.areaType}㎡) · {c.buildYear || '-'}년 준공
+            {c.umdNm} · <span className="font-semibold text-slate-700">{formatArea(c.areaType, areaUnit)}</span> · {c.buildYear || '-'}년 준공
           </div>
         </div>
         <div className="text-right shrink-0">

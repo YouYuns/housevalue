@@ -36,7 +36,7 @@ class ChatParseServiceTest {
         assertThat(updated.getAnnualIncomeManwon()).isEqualTo(7000L);
         assertThat(updated.getLoanPolicyCode()).isEqualTo("NEWBORN_SPECIAL");
         assertThat(updated.getRegionPrefix()).isEqualTo("11");
-        assertThat(updated.getAreaFilter()).isEqualTo("59");
+        assertThat(updated.getAreaFilter()).isEqualTo("20s");
         assertThat(updated.getYearsLater()).isEqualTo(0);
     }
 

@@ -35,24 +35,34 @@ public class RecommendationService {
         long minPrice = Math.round(ceiling * 0.55);
         long maxPrice = Math.round(ceiling * 1.05);
 
-        // 기본 추천: 10평대(45㎡) ~ 30평대(84㎡) 아파트
-        int areaMin = 45;
-        int areaMax = 92;
-        if ("45".equals(req.getAreaFilter())) {
+        // 기본 추천: 10평대(39㎡) ~ 30평대(84㎡) 아파트
+        int areaMin = 35;
+        int areaMax = 94;
+        String af = req.getAreaFilter();
+        if ("39".equals(af) || "45".equals(af)) {
+            areaMin = 30;
+            areaMax = 44;
+        } else if ("49".equals(af)) {
             areaMin = 45;
-            areaMax = 50;
-        } else if ("59".equals(req.getAreaFilter())) {
-            areaMin = 59;
-            areaMax = 65;
-        } else if ("84".equals(req.getAreaFilter())) {
-            areaMin = 70;
-            areaMax = 92;
-        } else if ("101+".equals(req.getAreaFilter())) {
+            areaMax = 54;
+        } else if ("59".equals(af)) {
+            areaMin = 55;
+            areaMax = 67;
+        } else if ("20s".equals(af)) {
+            areaMin = 45;
+            areaMax = 67;
+        } else if ("74".equals(af)) {
+            areaMin = 68;
+            areaMax = 78;
+        } else if ("84".equals(af)) {
+            areaMin = 68;
+            areaMax = 94;
+        } else if ("101+".equals(af)) {
             areaMin = 95;
             areaMax = 9999;
         }
         // 신생아·특례대출은 전용 85㎡ 이하 주택 대상
-        if (req.isPolicyLoanEligible() && !"101+".equals(req.getAreaFilter())) {
+        if (req.isPolicyLoanEligible() && !"101+".equals(af)) {
             areaMax = Math.min(areaMax, 84);
         }
 
@@ -95,14 +105,14 @@ public class RecommendationService {
         }
         if (dbRows.size() < 5) {
             dbRows = scoreRepository.findRankedTopComplexes(
-                    0L, maxPrice, 45, 9999, sggPrefix,
+                    0L, maxPrice, 35, 9999, sggPrefix,
                     0, 0, 0.0, 0, false,
                     wPrice, wLocation, wProduct, wDefense, wInfra, 10
             );
         }
         if (dbRows.size() < 5 && !"%".equals(sggPrefix)) {
             dbRows = scoreRepository.findRankedTopComplexes(
-                    0L, maxPrice, 45, 9999, "%",
+                    0L, maxPrice, 35, 9999, "%",
                     0, 0, 0.0, 0, false,
                     wPrice, wLocation, wProduct, wDefense, wInfra, 10
             );

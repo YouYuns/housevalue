@@ -28,7 +28,7 @@ const AGE_OPTIONS = [
   { v: 20, l: '20년 이내' },
 ]
 
-export default function FilterPanel({ form, onUpdateField, onSelectPolicy }) {
+export default function FilterPanel({ form, onUpdateField, onSelectPolicy, areaUnit = 'pyeong', onToggleAreaUnit }) {
   const activePolicyCode =
     form.loanPolicyCode || (form.policyLoanEligible ? 'NEWBORN_SPECIAL' : 'STANDARD_MORTGAGE')
 
@@ -191,22 +191,42 @@ export default function FilterPanel({ form, onUpdateField, onSelectPolicy }) {
             ))}
           </div>
 
-          <div className="flex items-center gap-1">
+          <div className="flex flex-wrap items-center gap-1">
             <span className="text-slate-400 font-semibold mr-1">평형</span>
-            {AREA_OPTIONS.map((a) => (
+            {AREA_OPTIONS.map((a) => {
+              const label =
+                a.value === 'ALL'
+                  ? areaUnit === 'sqm'
+                    ? `${a.sqmLabel} (${a.label})`
+                    : a.label
+                  : areaUnit === 'sqm'
+                    ? `${a.sqmLabel} (${a.label})`
+                    : `${a.label} (${a.sqmLabel})`
+              return (
+                <button
+                  key={a.value}
+                  type="button"
+                  onClick={() => onUpdateField('areaFilter', a.value)}
+                  className={`px-2.5 py-1 rounded-lg font-bold transition ${
+                    form.areaFilter === a.value
+                      ? 'bg-slate-900 text-white'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  {label}
+                </button>
+              )
+            })}
+            {onToggleAreaUnit && (
               <button
-                key={a.value}
                 type="button"
-                onClick={() => onUpdateField('areaFilter', a.value)}
-                className={`px-2.5 py-1 rounded-lg font-bold transition ${
-                  form.areaFilter === a.value
-                    ? 'bg-slate-900 text-white'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
+                onClick={onToggleAreaUnit}
+                className="ml-1 px-2 py-1 rounded-lg border border-blue-200 bg-blue-50 text-blue-700 font-extrabold hover:bg-blue-100 transition"
+                title="평 / ㎡ 표시 단위 전환"
               >
-                {a.label}
+                {areaUnit === 'pyeong' ? '평 ⇄ ㎡' : '㎡ ⇄ 평'}
               </button>
-            ))}
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-3 ml-auto">
