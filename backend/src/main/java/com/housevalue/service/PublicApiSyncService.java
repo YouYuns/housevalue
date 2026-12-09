@@ -579,6 +579,118 @@ public class PublicApiSyncService {
         }
     }
 
+    /**
+     * 국토부 건축물대장 총괄표제부 API로 실제 용적률(far)·건폐율(bcr) 보강
+     */
+    @Transactional
+    public SyncResult syncBuildingFarBySgg(String sggCd, int maxCount) {
+        String serviceKey = props.getPublicApi().getServiceKey();
+        String endpoint = props.getPublicApi().getEndpoints().getBuildingRecap();
+        if (serviceKey == null || serviceKey.isBlank() || endpoint == null || endpoint.isBlank()) {
+            return new SyncResult(0, 0, "건축물대장 API 미설정");
+        }
+
+        List<AptComplex> targets = complexRepository.findBySggCdAndFarIsNull(sggCd);
+        int updated = 0;
+        int skipped = 0;
+        int processed = 0;
+
+        for (AptComplex c : targets) {
+            if (processed >= maxCount) break;
+            if (c.getJibun() == null || c.getJibun().isBlank()) {
+                skipped++;
+                continue;
+            }
+            processed++;
+
+            String[] jb = c.getJibun().replaceAll("[^0-9-]", "").split("-");
+            String bun = jb.length > 0 && !jb[0].isBlank() ? String.format("%04d", parseIntSafe(jb[0])) : "0000";
+            String ji = jb.length > 1 && !jb[1].isBlank() ? String.format("%04d", parseIntSafe(jb[1])) : "0000";
+
+            try {
+                String bjdongCd = resolveBjdongCdViaKakao(c.getUmdNm() + " " + c.getJibun());
+                if (bjdongCd == null || bjdongCd.length() != 5) {
+                    skipped++;
+                    continue;
+                }
+                URI uri = UriComponentsBuilder.fromUriString(endpoint)
+                        .queryParam("serviceKey", serviceKey)
+                        .queryParam("sigunguCd", sggCd)
+                        .queryParam("bjdongCd", bjdongCd)
+                        .queryParam("bun", bun)
+                        .queryParam("ji", ji)
+                        .queryParam("numOfRows", 5)
+                        .queryParam("pageNo", 1)
+                        .build(true)
+                        .toUri();
+
+                String xml = restClient.get().uri(uri).retrieve().body(String.class);
+                if (xml == null || xml.isBlank()) {
+                    skipped++;
+                    continue;
+                }
+
+                Document doc = parseXml(xml);
+                NodeList items = doc.getElementsByTagName("item");
+                boolean found = false;
+                for (int i = 0; i < items.getLength(); i++) {
+                    Element el = (Element) items.item(i);
+                    String vlRatStr = text(el, "vlRat").trim(); // 용적률(%)
+                    String bcRatStr = text(el, "bcRat").trim(); // 건폐율(%)
+                    if (!vlRatStr.isBlank()) {
+                        BigDecimal far = new BigDecimal(vlRatStr);
+                        if (far.compareTo(BigDecimal.ZERO) > 0 && far.compareTo(new BigDecimal("1500")) < 0) {
+                            c.setFar(far.setScale(2, java.math.RoundingMode.HALF_UP));
+                            if (!bcRatStr.isBlank()) {
+                                BigDecimal bcr = new BigDecimal(bcRatStr);
+                                if (bcr.compareTo(BigDecimal.ZERO) > 0 && bcr.compareTo(new BigDecimal("100")) <= 0) {
+                                    c.setBcr(bcr.setScale(2, java.math.RoundingMode.HALF_UP));
+                                }
+                            }
+                            complexRepository.save(c);
+                            updated++;
+                            found = true;
+                            break;
+                        }
+                    }
+                }
+                if (!found) skipped++;
+            } catch (Exception e) {
+                log.warn("Building recap FAR sync failed for {}: {}", c.getAptName(), e.getMessage());
+                skipped++;
+            }
+        }
+        return new SyncResult(updated, skipped, "건축물대장 용적률·건폐율 동기화 완료");
+    }
+
+    @SuppressWarnings("unchecked")
+    private String resolveBjdongCdViaKakao(String query) {
+        String kakaoKey = props.getKakao().getRestApiKey();
+        if (kakaoKey == null || kakaoKey.isBlank() || query == null || query.isBlank()) return null;
+        try {
+            URI uri = UriComponentsBuilder.fromUriString("https://dapi.kakao.com/v2/local/search/address.json")
+                    .queryParam("query", query.trim())
+                    .queryParam("size", 1)
+                    .build()
+                    .encode()
+                    .toUri();
+            Map<String, Object> res = restClient.get()
+                    .uri(uri)
+                    .header(HttpHeaders.AUTHORIZATION, "KakaoAK " + kakaoKey.trim())
+                    .retrieve()
+                    .body(Map.class);
+            if (res != null && res.get("documents") instanceof List<?> docs && !docs.isEmpty()) {
+                Map<String, Object> first = (Map<String, Object>) docs.get(0);
+                if (first.get("address") instanceof Map<?, ?> addr && addr.get("b_code") != null) {
+                    String bCode = String.valueOf(addr.get("b_code")).trim();
+                    if (bCode.length() >= 10) return bCode.substring(5, 10);
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return null;
+    }
+
     private Document parseXml(String xml) throws Exception {
         DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
         factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);

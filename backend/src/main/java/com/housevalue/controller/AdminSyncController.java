@@ -70,6 +70,17 @@ public class AdminSyncController {
         return res;
     }
 
+    /** 건축물대장 총괄표제부 API로 용적률·건폐율 보강 */
+    @PostMapping("/building")
+    public SyncResult syncBuilding(
+            @RequestParam String sggCd,
+            @RequestParam(defaultValue = "30") int limit
+    ) {
+        SyncResult res = syncService.syncBuildingFarBySgg(sggCd, limit);
+        syncService.recalculateScores();
+        return res;
+    }
+
     /** 수도권 핵심 15개 구 자동 배치 동기화 즉시 실행 (비동기) */
     @PostMapping("/auto-now")
     public Map<String, Object> triggerAutoSync(@RequestParam(defaultValue = "2") int months) {

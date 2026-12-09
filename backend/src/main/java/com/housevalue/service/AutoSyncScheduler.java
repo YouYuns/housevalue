@@ -173,12 +173,13 @@ public class AutoSyncScheduler {
             var geo = syncService.geocodeMissingComplexes(500);
             totalGeocoded = geo.inserted();
 
-            // 공동주택 기본/상세정보 API로 총 세대수·주차대수 보강
+            // 공동주택 기본/상세정보(세대수·주차) + 건축물대장(용적률·건폐율) 보강
             for (String sgg : TARGET_SGG_CODES) {
                 try {
                     syncService.syncAptMetaBySgg(sgg, 25);
+                    syncService.syncBuildingFarBySgg(sgg, 20);
                 } catch (Exception e) {
-                    log.warn("[AutoSync] 세대수·주차 메타 보강 실패 sgg={}: {}", sgg, e.getMessage());
+                    log.warn("[AutoSync] 세대수·주차·용적률 보강 실패 sgg={}: {}", sgg, e.getMessage());
                 }
             }
 

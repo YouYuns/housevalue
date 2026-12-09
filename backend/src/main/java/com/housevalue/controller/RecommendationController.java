@@ -3,6 +3,7 @@ package com.housevalue.controller;
 import com.housevalue.dto.SimulateRequest;
 import com.housevalue.dto.SimulateResponse;
 import com.housevalue.service.ChatParseService;
+import com.housevalue.service.KakaoInfraService;
 import com.housevalue.service.RecommendationService;
 import com.housevalue.service.VWorldPriceService;
 import jakarta.validation.Valid;
@@ -24,6 +25,7 @@ public class RecommendationController {
     private final RecommendationService recommendationService;
     private final ChatParseService chatParseService;
     private final VWorldPriceService vWorldPriceService;
+    private final KakaoInfraService kakaoInfraService;
 
     @GetMapping("/health")
     public Map<String, String> health() {
@@ -62,6 +64,15 @@ public class RecommendationController {
             @RequestParam(required = false) Integer areaType
     ) {
         return vWorldPriceService.getOfficialPriceAndTax(complexId, areaType);
+    }
+
+    @GetMapping("/complexes/{complexId}/infra")
+    public Map<String, Object> nearbyInfra(
+            @PathVariable Long complexId,
+            @RequestParam(required = false) Double lat,
+            @RequestParam(required = false) Double lng
+    ) {
+        return kakaoInfraService.getNearbyInfra(complexId, lat, lng);
     }
 
     @ExceptionHandler(Exception.class)

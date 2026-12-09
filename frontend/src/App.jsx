@@ -113,6 +113,7 @@ export default function App() {
   const [error, setError] = useState(null)
   const [syncStatus, setSyncStatus] = useState(null)
   const [publicPriceMap, setPublicPriceMap] = useState({})
+  const [infraMap, setInfraMap] = useState({})
 
   const [user, setUser] = useState(null)
   const [authLoading, setAuthLoading] = useState(false)
@@ -387,6 +388,25 @@ export default function App() {
       cancelled = true
     }
   }, [selectedComplex, publicPriceMap])
+
+  // 단지 선택 시 카카오 로컬 카테고리(대형마트·병원·학원가) 실시간 인프라 조회
+  useEffect(() => {
+    if (!selectedComplex || selectedComplex.lat == null || selectedComplex.lng == null) return
+    const id = selectedComplex.complexId
+    if (infraMap[id]) return
+    let cancelled = false
+    fetch(`${API_BASE}/api/complexes/${id}/infra?lat=${selectedComplex.lat}&lng=${selectedComplex.lng}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && data) {
+          setInfraMap((prev) => ({ ...prev, [id]: data }))
+        }
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [selectedComplex, infraMap])
 
   const regionLabel = REGION_OPTIONS.find((r) => r.value === form.regionPrefix)?.label || '수도권 전체'
   const areaLabel = AREA_OPTIONS.find((a) => a.value === form.areaFilter)?.label || '전체 평형'
@@ -1208,6 +1228,11 @@ export default function App() {
                         주차 {c.parkingPerHousehold}대
                       </span>
                     )}
+                    {c.far && (
+                      <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 font-semibold">
+                        용적률 {Math.round(c.far)}%
+                      </span>
+                    )}
                   </div>
 
                   {/* 5대 가치 점수 미니 바 */}
@@ -1233,7 +1258,7 @@ export default function App() {
 
                   {/* 브이월드 공시가격 & 예상 재산세 (선택된 단지) */}
                   {isSelected && publicPriceMap[`${c.complexId}-${c.areaType}`]?.available && (
-                    <div className="mb-2.5 px-3 py-2 rounded-xl bg-amber-50/80 border border-amber-200/70 flex items-center justify-between text-[11px]">
+                    <div className="mb-2 px-3 py-2 rounded-xl bg-amber-50/80 border border-amber-200/70 flex items-center justify-between text-[11px]">
                       <span className="font-bold text-amber-900">
                         🏛️ {publicPriceMap[`${c.complexId}-${c.areaType}`].standardYear} 공시가격{' '}
                         {formatMoney(publicPriceMap[`${c.complexId}-${c.areaType}`].officialPriceManwon)}
@@ -1241,6 +1266,15 @@ export default function App() {
                       <span className="font-extrabold text-amber-700">
                         예상 재산세 연 약 {publicPriceMap[`${c.complexId}-${c.areaType}`].estimatedPropertyTaxManwon}만 원
                       </span>
+                    </div>
+                  )}
+
+                  {/* 카카오 로컬 실시간 생활 인프라 (반경 1km 마트·병원·학원가) */}
+                  {isSelected && infraMap[c.complexId]?.available && (
+                    <div className="mb-2.5 px-3 py-2 rounded-xl bg-sky-50/80 border border-sky-200/70 flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-sky-900">
+                      <span>🛒 대형마트 {infraMap[c.complexId].martCount}곳</span>
+                      <span>🏥 병원 {infraMap[c.complexId].hospitalCount}곳</span>
+                      <span>🎓 학원가 {infraMap[c.complexId].academyCount}곳</span>
                     </div>
                   )}
 
