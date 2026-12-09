@@ -44,8 +44,51 @@
 ---
 
 ## 기술 스택
-- **Backend**: Spring Boot 4 + Java 21 + PostgreSQL (Supabase PostGIS) + Spring Scheduler (매일 새벽 3시 자동 배치)
-- **Frontend**: React + Vite + Tailwind CSS + Kakao Maps JS SDK (Leaflet 폴백 지원)
+- **Backend**: Spring Boot 4 + Java 21 + PostgreSQL (Supabase PostGIS) + Spring Scheduler
+- **Frontend**: React 18 + Vite + Tailwind CSS + Kakao Maps JS SDK (Leaflet 자동 폴백)
+
+## 시스템 아키텍처
+```mermaid
+flowchart LR
+    User["사용자 (PC / 모바일)"] --> Vercel["React + Vite (Vercel)"]
+    Vercel -->|REST API / JWT| Render["Spring Boot 4 (Render)"]
+    Render -->|PostGIS 공간쿼리| Supabase[("Supabase PostgreSQL + PostGIS")]
+    Render -->|실거래가·분양권·공동주택·건축물대장| Molit["국토교통부 OpenAPI"]
+    Render -->|공시가격·재산세| VWorld["브이월드 API"]
+    Render -->|좌표변환·인프라·OAuth| Kakao["카카오 로컬 / OAuth"]
+    Render -->|최신 뉴스 검색| Naver["NAVER API HUB"]
+    Render -->|자연어 파싱·호재 요약·정책 점검| Gemini["Gemini 2.5 Flash"]
+```
+
+## 프로젝트 구조
+```text
+housevalue/
+├── frontend/src/
+│   ├── api/client.js            # 중앙 집중식 API 클라이언트
+│   ├── hooks/useKakaoAuth.js    # 카카오 OAuth + DB 프로필 자동 저장 훅
+│   ├── utils/format.js          # 금액·평형·도보시간 포맷 및 상수
+│   └── components/
+│       ├── Header.jsx           # 상단 네비게이션 및 로그인 상태
+│       ├── FilterPanel.jsx      # 예산·5대 대출정책·네이버부동산식 단지 필터
+│       ├── ComplexCard.jsx      # 5대 점수·호재·공시가격·인프라·뉴스 카드
+│       ├── MapView.jsx          # 카카오맵(스카이뷰/내 위치/2단 핀) + Leaflet 폴백
+│       └── SyncModal.jsx        # 공공 API 수동 동기화 모달
+└── backend/src/main/java/com/housevalue/
+    ├── controller/              # Recommendation, Auth, AdminSync 컨트롤러
+    ├── exception/               # GlobalExceptionHandler (@RestControllerAdvice)
+    ├── service/                 # BudgetSimulator, Recommendation, AutoSyncScheduler,
+    │                            # PublicApiSync, AiBriefing, VWorldPrice, KakaoInfra,
+    │                            # KakaoAuth, PolicyRefresh, ChatParse
+    ├── repository/              # PostGIS 네이티브 공간 쿼리 & JPA 레포지토리
+    └── domain/                  # AptComplex, AptTradeHistory, AptAreaScore, AppUser, LoanPolicy
+```
+
+## 주요 트러블슈팅 (실제 배포 환경 해결 사례)
+1. **PostgreSQL `UPDATE ... FROM LATERAL` 참조 오류 (`42P10`)**: `LATERAL` 서브쿼리에서 대상 테이블 직접 참조 불가 → `WITH nearest AS (...) UPDATE ... FROM nearest` CTE 패턴으로 해결
+2. **Hibernate 7 네이티브 쿼리 `::type` 파라미터 충돌**: `:minPrice` 명명 파라미터와 PostgreSQL `::geography`/`::INT` 캐스팅 혼용 시 500 에러 → 표준 SQL `CAST(... AS ...)`로 전환해 해결
+3. **NAVER API HUB `text/plain` JSON 응답 처리**: `Content-Type: text/plain`으로 JSON이 반환되어 `RestClient` 자동 역직렬화 실패 → `String` 수신 후 `ObjectMapper` 명시적 파싱으로 해결
+4. **브이월드(V-World) HTTP/2 업그레이드 거부**: Java `HttpClient` 기본 HTTP/2 협상 시 `request not processed by peer` 발생 → `RestClient`를 `HTTP_1_1`로 고정해 안정화
+5. **국토부 공동주택 API JSON/소수점 응답 대응**: `AptListService4`·`AptBasisInfoServiceV5`의 JSON 기본 응답 및 `kaptdaCnt: 0.0` 소수점/누락 케이스를 `Double` 파싱 + `hoCnt` 폴백으로 해결
 
 ## 필수 환경변수
 
