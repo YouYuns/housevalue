@@ -15,6 +15,8 @@ public interface AptComplexRepository extends JpaRepository<AptComplex, Long> {
 
     Optional<AptComplex> findFirstBySggCdAndUmdNmAndAptName(String sggCd, String umdNm, String aptName);
 
+    boolean existsByKaptCode(String kaptCode);
+
     List<AptComplex> findBySggCdAndTotalHouseholdsIsNull(String sggCd);
 
     List<AptComplex> findBySggCdAndFarIsNull(String sggCd);

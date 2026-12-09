@@ -472,6 +472,7 @@ public class PublicApiSyncService {
                 return new SyncResult(0, targets.size(), "공동주택 목록 응답 없음");
             }
 
+            java.util.Map<String, String> dongNameToKapt = new java.util.HashMap<>();
             java.util.Map<String, String> nameToKapt = new java.util.HashMap<>();
             if (listBody.trim().startsWith("{")) {
                 Map<String, Object> root = objectMapper.readValue(listBody, new TypeReference<>() {});
@@ -481,7 +482,11 @@ public class PublicApiSyncService {
                         if (!(obj instanceof Map<?, ?> m)) continue;
                         String code = m.get("kaptCode") != null ? String.valueOf(m.get("kaptCode")).trim() : "";
                         String name = normalizeAptName(m.get("kaptName") != null ? String.valueOf(m.get("kaptName")) : "");
-                        if (!code.isBlank() && !name.isBlank()) nameToKapt.putIfAbsent(name, code);
+                        String dong = m.get("as3") != null ? String.valueOf(m.get("as3")).trim() : "";
+                        if (!code.isBlank() && !name.isBlank()) {
+                            if (!dong.isBlank()) dongNameToKapt.putIfAbsent(dong + "|" + name, code);
+                            nameToKapt.putIfAbsent(name, code);
+                        }
                     }
                 }
             } else {
@@ -491,20 +496,32 @@ public class PublicApiSyncService {
                     Element el = (Element) items.item(i);
                     String code = text(el, "kaptCode");
                     String name = normalizeAptName(text(el, "kaptName"));
-                    if (!code.isBlank() && !name.isBlank()) nameToKapt.putIfAbsent(name, code);
+                    String dong = text(el, "as3");
+                    if (!code.isBlank() && !name.isBlank()) {
+                        if (!dong.isBlank()) dongNameToKapt.putIfAbsent(dong + "|" + name, code);
+                        nameToKapt.putIfAbsent(name, code);
+                    }
                 }
             }
 
+            java.util.Set<String> assignedKaptInBatch = new java.util.HashSet<>();
             int processed = 0;
             for (AptComplex c : targets) {
                 if (processed >= maxCount) break;
                 String norm = normalizeAptName(c.getAptName());
-                String kaptCode = nameToKapt.get(norm);
+                String dong = c.getUmdNm() != null ? c.getUmdNm().trim() : "";
+                String kaptCode = dongNameToKapt.get(dong + "|" + norm);
                 if (kaptCode == null) {
-                    for (var entry : nameToKapt.entrySet()) {
-                        if (entry.getKey().contains(norm) || norm.contains(entry.getKey())) {
-                            kaptCode = entry.getValue();
-                            break;
+                    kaptCode = nameToKapt.get(norm);
+                }
+                if (kaptCode == null && !dong.isBlank()) {
+                    for (var entry : dongNameToKapt.entrySet()) {
+                        if (entry.getKey().startsWith(dong + "|")) {
+                            String candidateName = entry.getKey().substring(dong.length() + 1);
+                            if (candidateName.contains(norm) || norm.contains(candidateName)) {
+                                kaptCode = entry.getValue();
+                                break;
+                            }
                         }
                     }
                 }
@@ -537,7 +554,10 @@ public class PublicApiSyncService {
                     Integer totalParking = (ground + under > 0) ? (ground + under) : null;
 
                     if (hh != null && hh > 0) {
-                        c.setKaptCode(kaptCode);
+                        if (!assignedKaptInBatch.contains(kaptCode) && !complexRepository.existsByKaptCode(kaptCode)) {
+                            c.setKaptCode(kaptCode);
+                            assignedKaptInBatch.add(kaptCode);
+                        }
                         c.setTotalHouseholds(hh);
                         if (totalParking != null && totalParking > 0) {
                             c.setTotalParking(totalParking);
