@@ -2,6 +2,7 @@ package com.housevalue.controller;
 
 import com.housevalue.dto.SimulateRequest;
 import com.housevalue.dto.SimulateResponse;
+import com.housevalue.service.AiBriefingService;
 import com.housevalue.service.BudgetSimulatorService;
 import com.housevalue.service.ChatParseService;
 import com.housevalue.service.KakaoInfraService;
@@ -28,6 +29,7 @@ public class RecommendationController {
     private final ChatParseService chatParseService;
     private final VWorldPriceService vWorldPriceService;
     private final KakaoInfraService kakaoInfraService;
+    private final AiBriefingService aiBriefingService;
 
     @GetMapping("/health")
     public Map<String, String> health() {
@@ -80,6 +82,15 @@ public class RecommendationController {
             @RequestParam(required = false) Double lng
     ) {
         return kakaoInfraService.getNearbyInfra(complexId, lat, lng);
+    }
+
+    @GetMapping("/complexes/{complexId}/news-catalyst")
+    public Map<String, Object> newsCatalyst(
+            @PathVariable Long complexId,
+            @RequestParam(required = false) String umdNm,
+            @RequestParam(required = false) String aptName
+    ) {
+        return aiBriefingService.getLiveNewsCatalyst(complexId, umdNm, aptName);
     }
 
     @ExceptionHandler(Exception.class)

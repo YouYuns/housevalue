@@ -123,6 +123,7 @@ export default function App() {
   const [syncStatus, setSyncStatus] = useState(null)
   const [publicPriceMap, setPublicPriceMap] = useState({})
   const [infraMap, setInfraMap] = useState({})
+  const [newsMap, setNewsMap] = useState({})
 
   const [user, setUser] = useState(null)
   const [authLoading, setAuthLoading] = useState(false)
@@ -416,6 +417,27 @@ export default function App() {
       cancelled = true
     }
   }, [selectedComplex, infraMap])
+
+  // 단지 선택 시 Gemini 실시간 웹/뉴스 검색 기반 호재·이슈 요약 조회
+  useEffect(() => {
+    if (!selectedComplex) return
+    const id = selectedComplex.complexId
+    if (newsMap[id]) return
+    let cancelled = false
+    fetch(
+      `${API_BASE}/api/complexes/${id}/news-catalyst?umdNm=${encodeURIComponent(selectedComplex.umdNm || '')}&aptName=${encodeURIComponent(selectedComplex.aptName || '')}`
+    )
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && data) {
+          setNewsMap((prev) => ({ ...prev, [id]: data }))
+        }
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [selectedComplex, newsMap])
 
   const regionLabel = REGION_OPTIONS.find((r) => r.value === form.regionPrefix)?.label || '수도권 전체'
   const areaLabel = AREA_OPTIONS.find((a) => a.value === form.areaFilter)?.label || '전체 평형'
@@ -1299,10 +1321,18 @@ export default function App() {
 
                   {/* 카카오 로컬 실시간 생활 인프라 (반경 1km 마트·병원·학원가) */}
                   {isSelected && infraMap[c.complexId]?.available && (
-                    <div className="mb-2.5 px-3 py-2 rounded-xl bg-sky-50/80 border border-sky-200/70 flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-sky-900">
+                    <div className="mb-2 px-3 py-2 rounded-xl bg-sky-50/80 border border-sky-200/70 flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-sky-900">
                       <span>🛒 대형마트 {infraMap[c.complexId].martCount}곳</span>
                       <span>🏥 병원 {infraMap[c.complexId].hospitalCount}곳</span>
                       <span>🎓 학원가 {infraMap[c.complexId].academyCount}곳</span>
+                    </div>
+                  )}
+
+                  {/* Gemini 실시간 웹·뉴스 검색 기반 최신 호재 요약 */}
+                  {isSelected && newsMap[c.complexId]?.available && (
+                    <div className="mb-2.5 px-3 py-2 rounded-xl bg-violet-50/80 border border-violet-200/70 text-[11px] text-violet-950 leading-relaxed">
+                      <span className="font-extrabold text-violet-700 mr-1">📰 최신 호재·이슈:</span>
+                      {newsMap[c.complexId].summary}
                     </div>
                   )}
 

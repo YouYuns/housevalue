@@ -21,6 +21,33 @@ public class AiBriefingService {
     private final RestClient restClient;
     private final HouseValueProperties props;
     private final AptAreaScoreRepository scoreRepository;
+    private final java.util.Map<Long, Map<String, Object>> newsCache = new java.util.concurrent.ConcurrentHashMap<>();
+
+    public Map<String, Object> getLiveNewsCatalyst(Long complexId, String umdNm, String aptName) {
+        String apiKey = props.getGemini().getApiKey();
+        if (apiKey == null || apiKey.isBlank()) {
+            return Map.of("available", false, "reason", "GEMINI_API_KEY 미설정");
+        }
+        if (newsCache.containsKey(complexId)) {
+            return newsCache.get(complexId);
+        }
+        try {
+            String prompt = String.format(
+                    "대한민국 '%s %s' 아파트 및 인근 지역의 최근 1년 이내 최신 부동산 뉴스·호재(재건축/리모델링, GTX·지하철 신설, 대규모 개발, 학군)와 유의할 리스크를 웹 검색해서 " +
+                    "핵심만 깔끔한 한국어 2문장(130자 이내, 해요체)으로 요약해라. 확인된 최신 이슈가 없으면 해당 동네의 대표적인 입지·교통 특징을 2문장으로 간결히 설명해라.",
+                    umdNm != null ? umdNm : "", aptName != null ? aptName : ""
+            );
+            String summary = callGeminiText(prompt, false, true);
+            if (summary != null && !summary.isBlank()) {
+                Map<String, Object> out = Map.of("available", true, "summary", summary.trim());
+                newsCache.put(complexId, out);
+                return out;
+            }
+        } catch (Exception e) {
+            log.warn("Live news catalyst lookup failed for {} {}: {}", umdNm, aptName, e.getMessage());
+        }
+        return Map.of("available", false, "reason", "최신 뉴스 요약 조회 실패");
+    }
 
     @SuppressWarnings("unchecked")
     public String generateBriefing(
