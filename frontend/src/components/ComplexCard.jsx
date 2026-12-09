@@ -43,8 +43,20 @@ export default function ComplexCard({
           <div className="text-base font-black text-blue-600">
             {formatMoney(c.projectedPriceManwon || c.recentAvgPriceManwon)}
           </div>
-          <div className="text-[11px] font-bold text-slate-500">
-            {c.latestDealYm ? `${c.latestDealYm} 실거래 · ` : ''}가치 {c.totalScore}점
+          <div className="text-[11px] font-bold text-slate-500 flex items-center justify-end gap-1">
+            <span>{c.latestDealYm ? `${c.latestDealYm} 실거래 · ` : ''}가치 {c.totalScore}점</span>
+            {c.dataConfidencePct != null && (
+              <span
+                className={`px-1.5 py-0.5 rounded text-[9px] font-extrabold ${
+                  c.dataConfidencePct >= 80
+                    ? 'bg-emerald-50 text-emerald-700'
+                    : 'bg-amber-50 text-amber-700'
+                }`}
+                title={`반영 데이터: ${(c.dataSourcesUsed || []).join(', ')}`}
+              >
+                신뢰도 {c.dataConfidencePct}%
+              </span>
+            )}
           </div>
         </div>
       </div>
@@ -115,6 +127,38 @@ export default function ComplexCard({
       <p className="text-xs text-slate-600 leading-relaxed bg-[#F8FAFC] rounded-xl p-2.5 border border-slate-100 mb-2.5">
         {c.aiBriefing}
       </p>
+
+      {/* 선택 시 점수 산출 근거 & 반영 데이터 투명 공개 */}
+      {isSelected && (
+        <div className="mb-2 px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] space-y-1.5">
+          <div className="flex items-center justify-between font-extrabold text-slate-800">
+            <span>📊 점수 산출 근거 (신뢰도 {c.dataConfidencePct ?? 70}%)</span>
+            {c.tradeCount6m != null && (
+              <span className="text-[10px] font-semibold text-slate-500">최근 6개월 거래 {c.tradeCount6m}건</span>
+            )}
+          </div>
+          <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[10px] text-slate-600">
+            <div>· 5년 최고가: <strong className="text-slate-800">{formatMoney(c.peakPrice5yManwon)}</strong></div>
+            <div>· 전세가율: <strong className="text-slate-800">{c.jeonseRatio != null ? `${c.jeonseRatio}%` : '수집 중'}</strong></div>
+            <div>· 초등학교: <strong className="text-slate-800">{c.nearestElemDistM != null ? `${c.nearestElemDistM}m` : '-'}</strong></div>
+            <div>· 지하철: <strong className="text-slate-800">{c.nearestSubwayName ? `${c.nearestSubwayName} ${c.nearestSubwayDistM}m` : '-'}</strong></div>
+          </div>
+          {c.aiCatalystSummary && (
+            <div className="text-[10px] text-indigo-700 bg-indigo-50/70 rounded-lg px-2 py-1 font-medium">
+              💡 지역 뉴스 호재: {c.aiCatalystSummary}
+            </div>
+          )}
+          {c.dataSourcesUsed?.length > 0 && (
+            <div className="flex flex-wrap gap-1 pt-0.5">
+              {c.dataSourcesUsed.map((src) => (
+                <span key={src} className="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[9px] font-semibold text-slate-600">
+                  ✓ {src}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* 선택 시 상세 실시간 정보 (공시가격/재산세 · 카카오 인프라 · 네이버 뉴스) */}
       {isSelected && publicPrice?.available && (

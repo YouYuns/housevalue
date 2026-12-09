@@ -7,6 +7,7 @@ import com.housevalue.service.PolicyRefreshService;
 import com.housevalue.service.PublicApiSyncService;
 import com.housevalue.service.PublicApiSyncService.SyncResult;
 import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
@@ -21,6 +22,7 @@ public class AdminSyncController {
     private final PolicyRefreshService policyRefreshService;
     private final KakaoInfraService kakaoInfraService;
     private final NewsCatalystScoringService newsCatalystScoringService;
+    private final JdbcTemplate jdbcTemplate;
 
     /** 예: POST /api/admin/sync/trades?sggCd=11680&dealYmd=202610 */
     @PostMapping("/trades")
@@ -115,6 +117,34 @@ public class AdminSyncController {
     public Map<String, Object> backfillTrades(@RequestParam(defaultValue = "60") int months) {
         autoSyncScheduler.backfillTradesAsync(months);
         return Map.of("started", true, "message", "수도권 핵심 15개 구 최근 " + months + "개월(5년) 매매 실거래가 백필을 시작했습니다.");
+    }
+
+    /** 전체 DB 데이터 완성도·지역 커버리지·시장 시세 vs 점수 상관계수 자동 품질 검증 리포트 */
+    @GetMapping("/quality-report")
+    public Map<String, Object> qualityReport() {
+        Map<String, Object> coverage = jdbcTemplate.queryForMap("""
+                SELECT
+                    COUNT(*) AS total_complexes,
+                    COUNT(DISTINCT sgg_cd) AS covered_sgg_count,
+                    ROUND(100.0 * COUNT(*) FILTER (WHERE location IS NOT NULL) / NULLIF(COUNT(*), 0), 1) AS location_pct,
+                    ROUND(100.0 * COUNT(*) FILTER (WHERE total_households IS NOT NULL) / NULLIF(COUNT(*), 0), 1) AS households_pct,
+                    ROUND(100.0 * COUNT(*) FILTER (WHERE far IS NOT NULL) / NULLIF(COUNT(*), 0), 1) AS far_pct,
+                    ROUND(100.0 * COUNT(*) FILTER (WHERE academy_count_1km IS NOT NULL) / NULLIF(COUNT(*), 0), 1) AS kakao_infra_pct,
+                    ROUND(100.0 * COUNT(*) FILTER (WHERE ai_catalyst_score IS NOT NULL) / NULLIF(COUNT(*), 0), 1) AS ai_news_pct
+                FROM apt_complex
+                """);
+        Map<String, Object> corr = jdbcTemplate.queryForMap("""
+                SELECT
+                    COUNT(*) AS total_scores,
+                    ROUND(CAST(CORR(
+                        (s.recent_avg_price::DOUBLE PRECISION / NULLIF(s.area_type, 0)),
+                        (COALESCE(s.score_location, 0) + COALESCE(s.score_product, 0))::DOUBLE PRECISION
+                    ) AS NUMERIC), 3) AS market_price_score_corr
+                FROM apt_area_score s
+                JOIN apt_complex c ON c.id = s.complex_id
+                WHERE c.total_households IS NOT NULL
+                """);
+        return Map.of("coverage", coverage, "accuracy", corr);
     }
 
     /** 현재 DB 적재 현황 및 배치 상태 조회 */

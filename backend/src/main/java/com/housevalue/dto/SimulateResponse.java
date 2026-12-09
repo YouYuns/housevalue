@@ -74,6 +74,9 @@ public class SimulateResponse {
         private Double totalScore;
         private Long estimatedMonthlyPaymentManwon;
         private String aiBriefing;
+        private String aiCatalystSummary;
+        private Integer dataConfidencePct;
+        private List<String> dataSourcesUsed;
         private String naverSearchUrl;
         private Double lat;
         private Double lng;

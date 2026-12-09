@@ -166,6 +166,15 @@ public class RecommendationService {
                 );
             }
 
+            List<String> sourcesUsed = new ArrayList<>();
+            sourcesUsed.add("국토부 실거래");
+            if (row.getNearestSubwayDistM() != null) sourcesUsed.add("역세권·학군 GIS");
+            if (row.getTotalHouseholds() != null && row.getTotalHouseholds() > 0) sourcesUsed.add("세대수·단지정보");
+            if (row.getRecentJeonseAvg() != null || (row.getTradeCount6m() != null && row.getTradeCount6m() >= 2)) sourcesUsed.add("전세·거래량");
+            if (row.getAcademyCount1km() != null) sourcesUsed.add("카카오 상권·학원가");
+            if (row.getAiCatalystTags() != null && !row.getAiCatalystTags().isBlank()) sourcesUsed.add("AI 실시간 뉴스");
+            int confidencePct = (int) Math.round((sourcesUsed.size() / 6.0) * 100);
+
             return RankedComplexDto.builder()
                     .rank(rankCounter.getAndIncrement())
                     .complexId(row.getComplexId())
@@ -200,6 +209,9 @@ public class RecommendationService {
                     .totalScore(toDouble(row.getTotalScore()))
                     .estimatedMonthlyPaymentManwon(monthlyPay)
                     .aiBriefing(briefing)
+                    .aiCatalystSummary(row.getAiCatalystSummary())
+                    .dataConfidencePct(confidencePct)
+                    .dataSourcesUsed(sourcesUsed)
                     .naverSearchUrl(buildNaverUrl(row.getUmdNm() + " " + row.getAptName()))
                     .lat(row.getLat())
                     .lng(row.getLng())

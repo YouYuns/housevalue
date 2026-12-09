@@ -66,6 +66,8 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
         Integer getNearestParkDistM();
         Integer getSubwayLineCount();
         String getAiCatalystTags();
+        String getAiCatalystSummary();
+        Integer getAcademyCount1km();
         String getLatestDealYm();
         Short getAreaType();
         Long getRecentAvgPrice();
@@ -106,6 +108,8 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
                 pk.dist_m AS nearestParkDistM,
                 COALESCE(sl.line_cnt, 0) AS subwayLineCount,
                 c.ai_catalyst_tags AS aiCatalystTags,
+                c.ai_catalyst_summary AS aiCatalystSummary,
+                c.academy_count_1km AS academyCount1km,
                 ld.latest_deal_ym AS latestDealYm,
                 s.area_type AS areaType,
                 s.recent_avg_price AS recentAvgPrice,
