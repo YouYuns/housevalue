@@ -95,7 +95,7 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
             LEFT JOIN LATERAL (
                 SELECT
                     p.name,
-                    ROUND(ST_Distance(c.location::geography, p.location::geography))::INT AS dist_m
+                    CAST(ROUND(CAST(ST_Distance(CAST(c.location AS geography), CAST(p.location AS geography)) AS NUMERIC)) AS INTEGER) AS dist_m
                 FROM poi_place p
                 WHERE p.category = 'FUTURE_RAIL'
                   AND c.location IS NOT NULL

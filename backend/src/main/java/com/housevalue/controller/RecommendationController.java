@@ -6,11 +6,15 @@ import com.housevalue.service.ChatParseService;
 import com.housevalue.service.RecommendationService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Map;
 
+@Slf4j
 @RestController
 @RequestMapping("/api")
 @RequiredArgsConstructor
@@ -48,5 +52,16 @@ public class RecommendationController {
                 parsed.changedTags(),
                 simulation
         );
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<Map<String, Object>> handleError(Exception e) {
+        Throwable root = e;
+        while (root.getCause() != null) root = root.getCause();
+        log.error("API error: {}", root.getMessage(), e);
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of(
+                "error", e.getMessage() != null ? e.getMessage() : "Internal Server Error",
+                "rootCause", root.getClass().getSimpleName() + ": " + root.getMessage()
+        ));
     }
 }
