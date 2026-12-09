@@ -94,6 +94,60 @@ public class AutoSyncScheduler {
         runFullBatch(monthsBack);
     }
 
+    /**
+     * 5년 전고점(peak_price_5y) 및 전고점 대비 하락률 정밀 평가를 위한 매매 실거래가 전용 백필 (최대 60개월)
+     */
+    @Async
+    public void backfillTradesAsync(int monthsBack) {
+        String apiKey = props.getPublicApi().getServiceKey();
+        if (apiKey == null || apiKey.isBlank()) {
+            lastSummary = "PUBLIC_API_SERVICE_KEY 미설정";
+            return;
+        }
+        if (!running.compareAndSet(false, true)) {
+            log.info("[AutoSync] 이미 배치가 실행 중이라 5년 백필을 건너뜁니다.");
+            return;
+        }
+
+        int totalTrades = 0;
+        int scoreRows = 0;
+        try {
+            YearMonth now = YearMonth.now(ZoneId.of("Asia/Seoul"));
+            int months = Math.max(1, Math.min(monthsBack, 60));
+
+            for (int m = 0; m < months; m++) {
+                String ymd = now.minusMonths(m).format(YM_FMT);
+                for (String sgg : TARGET_SGG_CODES) {
+                    try {
+                        var t = syncService.syncAptTrades(sgg, ymd);
+                        totalTrades += t.inserted();
+                    } catch (Exception e) {
+                        log.warn("[Backfill5Y] 매매 실패 sgg={}, ymd={}: {}", sgg, ymd, e.getMessage());
+                    }
+                }
+                if ((m + 1) % 6 == 0) {
+                    syncService.geocodeMissingComplexes(300);
+                    syncService.refreshPoiDistances();
+                    scoreRows = syncService.recalculateScores();
+                    lastSummary = String.format("5년 백필 진행 중 (%d/%d개월 · 매매 +%d건 · 스코어 %d건)", m + 1, months, totalTrades, scoreRows);
+                    log.info("[Backfill5Y] {}", lastSummary);
+                }
+            }
+
+            syncService.geocodeMissingComplexes(500);
+            syncService.refreshPoiDistances();
+            scoreRows = syncService.recalculateScores();
+            lastFinishedAt = LocalDateTime.now(ZoneId.of("Asia/Seoul"));
+            lastSummary = String.format("5년(%d개월) 매매 백필 완료: 매매 +%d건, 스코어 %d건 갱신", months, totalTrades, scoreRows);
+            log.info("[Backfill5Y] {}", lastSummary);
+        } catch (Exception e) {
+            lastSummary = "5년 백필 중 오류: " + e.getMessage();
+            log.error("[Backfill5Y] 실패", e);
+        } finally {
+            running.set(false);
+        }
+    }
+
     public Map<String, Object> getStatus() {
         long complexCount = -1;
         long scoreCount = -1;

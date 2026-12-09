@@ -90,6 +90,13 @@ public class AdminSyncController {
         return Map.of("started", true, "message", "수도권 핵심 15개 구 최근 " + months + "개월 실거래가 자동 동기화를 시작했습니다.");
     }
 
+    /** 5년 전고점 정밀 비교용 매매 실거래가 전용 백필 (최대 60개월, 비동기) */
+    @PostMapping("/backfill-trades")
+    public Map<String, Object> backfillTrades(@RequestParam(defaultValue = "60") int months) {
+        autoSyncScheduler.backfillTradesAsync(months);
+        return Map.of("started", true, "message", "수도권 핵심 15개 구 최근 " + months + "개월(5년) 매매 실거래가 백필을 시작했습니다.");
+    }
+
     /** 현재 DB 적재 현황 및 배치 상태 조회 */
     @GetMapping("/status")
     public Map<String, Object> syncStatus() {
