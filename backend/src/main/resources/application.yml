@@ -41,3 +41,6 @@ housevalue:
   gemini:
     api-key: ${GEMINI_API_KEY:}
     model: gemini-2.5-flash
+  vworld:
+    api-key: ${VWORLD_API_KEY:}
+    domain: ${VWORLD_DOMAIN:https://housevalue.vercel.app}

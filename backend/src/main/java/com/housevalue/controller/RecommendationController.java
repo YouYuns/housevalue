@@ -4,6 +4,7 @@ import com.housevalue.dto.SimulateRequest;
 import com.housevalue.dto.SimulateResponse;
 import com.housevalue.service.ChatParseService;
 import com.housevalue.service.RecommendationService;
+import com.housevalue.service.VWorldPriceService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -22,6 +23,7 @@ public class RecommendationController {
 
     private final RecommendationService recommendationService;
     private final ChatParseService chatParseService;
+    private final VWorldPriceService vWorldPriceService;
 
     @GetMapping("/health")
     public Map<String, String> health() {
@@ -52,6 +54,14 @@ public class RecommendationController {
                 parsed.changedTags(),
                 simulation
         );
+    }
+
+    @GetMapping("/complexes/{complexId}/public-price")
+    public Map<String, Object> publicPrice(
+            @PathVariable Long complexId,
+            @RequestParam(required = false) Integer areaType
+    ) {
+        return vWorldPriceService.getOfficialPriceAndTax(complexId, areaType);
     }
 
     @ExceptionHandler(Exception.class)

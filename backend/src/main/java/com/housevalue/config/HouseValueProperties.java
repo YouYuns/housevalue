@@ -15,6 +15,7 @@ public class HouseValueProperties {
     private Kakao kakao = new Kakao();
     private Auth auth = new Auth();
     private Gemini gemini = new Gemini();
+    private Vworld vworld = new Vworld();
 
     @Getter
     @Setter
@@ -54,5 +55,12 @@ public class HouseValueProperties {
     public static class Gemini {
         private String apiKey = "";
         private String model = "gemini-2.5-flash";
+    }
+
+    @Getter
+    @Setter
+    public static class Vworld {
+        private String apiKey = "";
+        private String domain = "https://housevalue.vercel.app";
     }
 }

@@ -106,6 +106,7 @@ export default function App() {
   const [showSync, setShowSync] = useState(false)
   const [error, setError] = useState(null)
   const [syncStatus, setSyncStatus] = useState(null)
+  const [publicPriceMap, setPublicPriceMap] = useState({})
 
   const [user, setUser] = useState(null)
   const [authLoading, setAuthLoading] = useState(false)
@@ -361,6 +362,25 @@ export default function App() {
   const budget = result?.budget
   const complexes = result?.topComplexes || []
   const selectedComplex = complexes.find((c) => c.complexId === selectedId) || null
+
+  // 단지 선택 시 브이월드 공동주택 공시가격 & 예상 재산세 조회
+  useEffect(() => {
+    if (!selectedComplex) return
+    const key = `${selectedComplex.complexId}-${selectedComplex.areaType}`
+    if (publicPriceMap[key]) return
+    let cancelled = false
+    fetch(`${API_BASE}/api/complexes/${selectedComplex.complexId}/public-price?areaType=${selectedComplex.areaType || 84}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && data) {
+          setPublicPriceMap((prev) => ({ ...prev, [key]: data }))
+        }
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [selectedComplex, publicPriceMap])
 
   const regionLabel = REGION_OPTIONS.find((r) => r.value === form.regionPrefix)?.label || '수도권 전체'
   const areaLabel = AREA_OPTIONS.find((a) => a.value === form.areaFilter)?.label || '전체 평형'
@@ -1100,6 +1120,19 @@ export default function App() {
                   <p className="text-xs text-slate-600 leading-relaxed bg-[#F8FAFC] rounded-xl p-2.5 border border-slate-100 mb-2.5">
                     {c.aiBriefing}
                   </p>
+
+                  {/* 브이월드 공시가격 & 예상 재산세 (선택된 단지) */}
+                  {isSelected && publicPriceMap[`${c.complexId}-${c.areaType}`]?.available && (
+                    <div className="mb-2.5 px-3 py-2 rounded-xl bg-amber-50/80 border border-amber-200/70 flex items-center justify-between text-[11px]">
+                      <span className="font-bold text-amber-900">
+                        🏛️ {publicPriceMap[`${c.complexId}-${c.areaType}`].standardYear} 공시가격{' '}
+                        {formatMoney(publicPriceMap[`${c.complexId}-${c.areaType}`].officialPriceManwon)}
+                      </span>
+                      <span className="font-extrabold text-amber-700">
+                        예상 재산세 연 약 {publicPriceMap[`${c.complexId}-${c.areaType}`].estimatedPropertyTaxManwon}만 원
+                      </span>
+                    </div>
+                  )}
 
                   {/* 하단 */}
                   <div className="flex items-center justify-between text-xs pt-0.5">
