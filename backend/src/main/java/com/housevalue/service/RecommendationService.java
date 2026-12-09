@@ -35,16 +35,21 @@ public class RecommendationService {
         long minPrice = Math.round(ceiling * 0.55);
         long maxPrice = Math.round(ceiling * 1.05);
 
-        int areaMin = 0;
+        // 기본 추천에서 초소형 원룸·도시형생활주택(전용 50㎡ 미만, area_type=45) 제외
+        int areaMin = 59;
         int areaMax = 9999;
         if ("59".equals(req.getAreaFilter())) {
-            areaMin = 45;
+            areaMin = 59;
             areaMax = 65;
         } else if ("84".equals(req.getAreaFilter())) {
             areaMin = 70;
             areaMax = 92;
         } else if ("101+".equals(req.getAreaFilter())) {
             areaMin = 95;
+        }
+        // 신생아·특례대출은 전용 85㎡ 이하 주택 대상
+        if (req.isPolicyLoanEligible() && !"101+".equals(req.getAreaFilter())) {
+            areaMax = Math.min(areaMax, 84);
         }
 
         String sggPrefix = (req.getRegionPrefix() != null && !req.getRegionPrefix().isBlank())
@@ -111,6 +116,7 @@ public class RecommendationService {
                     .nearestCatalystName(catName)
                     .nearestCatalystDistM(catDist)
                     .catalystTags(catalysts)
+                    .latestDealYm(row.getLatestDealYm())
                     .areaType(row.getAreaType())
                     .recentAvgPriceManwon(row.getRecentAvgPrice())
                     .projectedPriceManwon(projectedPrice)

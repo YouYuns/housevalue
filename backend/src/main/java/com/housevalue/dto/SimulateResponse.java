@@ -57,6 +57,7 @@ public class SimulateResponse {
         private String nearestCatalystName;
         private Integer nearestCatalystDistM;
         private List<String> catalystTags;
+        private String latestDealYm;
         private Short areaType;
         private Long recentAvgPriceManwon;
         private Long projectedPriceManwon;

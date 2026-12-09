@@ -39,16 +39,16 @@ public class ChatParseService {
             changes.add("월 저축 " + saving + "만");
         }
 
-        // 4. N년 후 파싱 (예: "3년 뒤", "5년 후", "지금 당장")
-        if (msg.contains("지금") || msg.contains("당장") || msg.contains("현재")) {
-            req.setYearsLater(0);
-            changes.add("시점: 지금");
+        // 4. N년 후 파싱 (명시적으로 "N년 뒤/후"를 말하지 않으면 현재(0년) 기준으로 리셋)
+        Matcher ym = Pattern.compile("(\\d{1,2})\\s*년\\s*(?:뒤|후)").matcher(msg);
+        if (ym.find()) {
+            int y = Math.min(10, Math.max(0, Integer.parseInt(ym.group(1))));
+            req.setYearsLater(y);
+            changes.add(y + "년 후");
         } else {
-            Matcher ym = Pattern.compile("(\\d{1,2})\\s*년\\s*(?:뒤|후)").matcher(msg);
-            if (ym.find()) {
-                int y = Math.min(10, Math.max(0, Integer.parseInt(ym.group(1))));
-                req.setYearsLater(y);
-                changes.add(y + "년 후");
+            req.setYearsLater(0);
+            if (msg.contains("지금") || msg.contains("당장") || msg.contains("현재")) {
+                changes.add("현재 기준");
             }
         }
 

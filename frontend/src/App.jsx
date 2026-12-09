@@ -72,7 +72,8 @@ function formatMoney(manwon) {
 
 function toPyeongLabel(areaType) {
   if (!areaType) return ''
-  if (areaType <= 65) return '20평대'
+  if (areaType <= 50) return '10평대(초소형)'
+  if (areaType <= 68) return '20평대'
   if (areaType <= 92) return '30평대'
   return '40평대+'
 }
@@ -476,14 +477,17 @@ export default function App() {
               <div className="flex items-center justify-between lg:justify-start gap-3 bg-blue-50/90 border border-blue-100 rounded-xl px-3.5 py-2 shrink-0">
                 <div>
                   <div className="text-[10px] font-bold text-blue-600">
-                    {form.yearsLater === 0 ? '지금' : `${form.yearsLater}년 뒤`} 최대 매수 예산
+                    {form.yearsLater === 0 ? '현재 기준' : `${form.yearsLater}년 뒤`} 최대 매수 예산
                   </div>
                   <div className="text-base sm:text-lg font-black text-slate-900 leading-tight">
                     {formatMoney(budget.maxPurchaseBudgetManwon)}
                   </div>
+                  <div className="text-[10px] text-slate-500 font-medium">
+                    대출 {formatMoney(budget.maxLoanManwon)} · {budget.appliedLoanRule}
+                  </div>
                 </div>
-                <div className="h-7 w-px bg-blue-200/80" />
-                <div className="text-right">
+                <div className="h-9 w-px bg-blue-200/80" />
+                <div className="text-right shrink-0">
                   <div className="text-[10px] text-slate-500">월 원리금 (30년)</div>
                   <div className="text-xs sm:text-sm font-extrabold text-slate-800">
                     약 {budget.estimatedMonthlyPaymentManwon}만 원
@@ -1022,7 +1026,7 @@ export default function App() {
                         </span>
                       </div>
                       <div className="text-xs text-slate-500 mt-1">
-                        {c.umdNm} · {toPyeongLabel(c.areaType)}({c.areaType}㎡) · {c.buildYear || '-'}년 입주
+                        {c.umdNm} · {toPyeongLabel(c.areaType)}({c.areaType}㎡) · {c.buildYear || '-'}년 준공
                       </div>
                     </div>
                     <div className="text-right shrink-0">
@@ -1030,7 +1034,7 @@ export default function App() {
                         {formatMoney(c.projectedPriceManwon || c.recentAvgPriceManwon)}
                       </div>
                       <div className="text-[11px] font-bold text-slate-500">
-                        가치 {c.totalScore}점
+                        {c.latestDealYm ? `${c.latestDealYm} 실거래 · ` : ''}가치 {c.totalScore}점
                       </div>
                     </div>
                   </div>

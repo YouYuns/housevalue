@@ -30,6 +30,7 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
         Integer getNearestElemDistM();
         String getNearestCatalystName();
         Integer getNearestCatalystDistM();
+        String getLatestDealYm();
         Short getAreaType();
         Long getRecentAvgPrice();
         Long getPeakPrice5y();
@@ -65,6 +66,7 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
                 c.nearest_elem_dist_m AS nearestElemDistM,
                 cat.name AS nearestCatalystName,
                 cat.dist_m AS nearestCatalystDistM,
+                ld.latest_deal_ym AS latestDealYm,
                 s.area_type AS areaType,
                 s.recent_avg_price AS recentAvgPrice,
                 s.peak_price_5y AS peakPrice5y,
@@ -102,6 +104,13 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
                 ORDER BY c.location <-> p.location
                 LIMIT 1
             ) cat ON TRUE
+            LEFT JOIN LATERAL (
+                SELECT TO_CHAR(MAX(t.deal_date), 'YY.MM') AS latest_deal_ym
+                FROM apt_trade_history t
+                WHERE t.complex_id = c.id
+                  AND t.area_type = s.area_type
+                  AND COALESCE(t.is_canceled, FALSE) = FALSE
+            ) ld ON TRUE
             WHERE s.recent_avg_price BETWEEN :minPrice AND :maxPrice
               AND s.area_type BETWEEN :areaMin AND :areaMax
               AND c.sgg_cd LIKE :sggPrefix
