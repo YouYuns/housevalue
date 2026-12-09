@@ -104,8 +104,9 @@ public class NewsCatalystScoringService {
     private List<String> fetchNewsHeadlines(String keyId, String key, String umdNm) {
         List<String> all = new ArrayList<>();
         String[] queries = {
-                umdNm + " 개발 호재 재건축 바이오",
-                umdNm + " 철도 GTX 역세권 복합개발"
+                umdNm + " 개발",
+                umdNm + " 재건축",
+                umdNm + " 호재"
         };
         for (String q : queries) {
             try {
