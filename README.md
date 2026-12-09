@@ -1,30 +1,59 @@
-# 집가치 지도 (HouseValue)
+# 집핀 (ZIPPIN) — 내 돈으로 꽂는 내 집 핀
 
-내 현금·연봉(DSR/LTV) + N년 후 저축 시뮬레이션을 기반으로, **지금 또는 몇 년 뒤 살 수 있는 최고의 아파트 TOP 10**을 지도에 역산해 주는 풀스택 플랫폼입니다.
+내 현금·연봉(DSR/DTI/LTV · 신생아 특례대출) + N년 후 저축 시뮬레이션을 기반으로, **지금 또는 몇 년 뒤 살 수 있는 최고의 아파트 TOP 10**을 카카오맵 위에 역산·추천해 주는 풀스택 부동산 분석 플랫폼입니다.
+
+- **프론트엔드 (Vercel)**: https://housevalue.vercel.app
+- **백엔드 (Render)**: https://housevalue-mhn4.onrender.com
+
+---
+
+## 종합 평가에 사용하는 데이터 소스 (총 10종)
+
+| 구분 | 데이터 / OpenAPI | 활용 목적 |
+| :--- | :--- | :--- |
+| **실거래가** | 국토교통부 아파트 매매 실거래가 API | 최근 90일(우선)·180일 실거래 시세, 5년 전고점 대비 하락률, 6개월 거래 회전율 |
+| **전월세** | 국토교통부 아파트 전월세 실거래가 API | 최근 전세 평균가 및 전세가율(하락 방어력) 산출 |
+| **분양권** | 국토교통부 아파트 분양권전매 실거래가 API | 신축 분양권 실거래 시세 반영 |
+| **단지 스펙** | 국토교통부 공동주택 단지목록 · 기본/상세정보 API | 총 세대수, 총 주차대수, 세대당 주차대수, 준공년도 |
+| **공시가격·세금** | 브이월드(V-World) 공동주택가격속성조회 API | 단지별 최신 공시가격 및 1주택자 특례세율 기준 연간 예상 재산세 자동 계산 |
+| **교통 (현재)** | 전국 도시철도 역사 표준데이터 (1,099개 역, PostGIS) | 단지별 최단 지하철역명 및 직선/도보 거리(m) |
+| **교통 호재** | 수도권 GTX-A·B·C · 신안산선 · 월판선 · 동북선 · 위례신사선 예정역 (35곳, PostGIS) | 반경 1.2km/2.0km 이내 철도 호재 가산점 및 `★ 철도호재` 배지 |
+| **학군** | 전국 초·중·고등학교 위치 표준데이터 (12,004개교, PostGIS) | 초등학교 400m 이내(`★ 초품아`) + 반경 1km 이내 중·고 학군 밀집도 |
+| **공세권** | 전국 주요 도시공원 표준데이터 (6,484곳, 5,000㎡+ · 근린/수변/체육공원, PostGIS) | 반경 500m 이내 주요 공원(`★ 공세권`) 가산점 및 배지 |
+| **지도·AI·인증** | 카카오맵 JS SDK · 카카오 로컬 API · 카카오 OAuth 2.0 · Gemini 2.5 Flash | 주소→좌표 변환, 일반/스카이뷰 지도, 개인 조건 DB 자동 저장, AI 자연어 조건 파싱 및 2줄 호재 브리핑 |
+
+---
+
+## 5대 종합 가치 점수 산정 로직 (각 0~100점)
+
+실거주 모드(`RESIDENCE`)와 투자·갈아타기 모드(`INVESTMENT`)에 따라 가중치를 실시간으로 다르게 적용해 TOP 10 순위를 매깁니다.
+
+1. **저평가 (`score_price`)** — 실거주 20% / 투자 30%
+   - 최근 5년 최고가 대비 최신 실거래가 하락률 기반 저평가 구간 가산
+2. **입지 · 교통 호재 (`score_location`)** — 실거주 35% / 투자 25%
+   - 최단 지하철역 거리(350m / 600m / 900m) + **GTX·신설 철도 예정역 호재(1.2km +12점, 2.0km +6점)** + **4대 핵심 업무지구(강남·여의도·광화문·판교) 직선거리 접근성**
+3. **상품성 · 재건축 (`score_product`)** — 실거주 20% / 투자 25%
+   - 총 세대수(1,000세대+ 대단지 가산) + 연식 U자형 평가(10년 이내 신축 프리미엄 / 30년 이상 저용적률 재건축 유망) + 세대당 주차대수
+4. **하락 방어력 · 환금성 (`score_defense`)** — 실거주 10% / 투자 15%
+   - 전세가율(하방 경직성) + 최근 6개월 실거래 거래량(환금성)
+5. **학군 · 생활 인프라 (`score_infra`)** — 실거주 15% / 투자 5%
+   - 초등학교 400m 이내(`초품아`) + 반경 1km 내 중·고등학교 밀집도 + **반경 500m 내 주요 도시공원(`공세권` +10점)**
+
+---
 
 ## 기술 스택
-- **Backend:** Spring Boot 4 + Java 21 + PostgreSQL (Supabase PostGIS)
-- **Frontend:** React + Vite + Tailwind CSS + Leaflet Map
-- **External APIs:** 국토부 매매/전월세 실거래가 API, 건축물대장 API, 공동주택 기본정보 API, 카카오 로컬 API, Gemini API
+- **Backend**: Spring Boot 4 + Java 21 + PostgreSQL (Supabase PostGIS) + Spring Scheduler (매일 새벽 3시 자동 배치)
+- **Frontend**: React + Vite + Tailwind CSS + Kakao Maps JS SDK (Leaflet 폴백 지원)
 
-## 실행 방법 (Windows PowerShell)
+## 필수 환경변수
 
-### 1. 백엔드 실행 (8080)
-```powershell
-cd backend
-$env:DB_PASSWORD="여기에_SUPABASE_비밀번호"
-$env:PUBLIC_API_SERVICE_KEY="여기에_공공데이터포털_인코딩_인증키"
-# (선택) 카카오 좌표 변환 / Gemini AI 브리핑
-# $env:KAKAO_REST_API_KEY="여기에_카카오_REST_API_키"
-# $env:GEMINI_API_KEY="여기에_제미나이_API_키"
-.\gradlew.bat bootRun
-```
+### 백엔드 (Render)
+- `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` (Supabase Session Pooler)
+- `PUBLIC_API_SERVICE_KEY` (공공데이터포털 Encoding 인증키)
+- `KAKAO_REST_API_KEY` (카카오 로컬 좌표 변환 & 카카오 OAuth)
+- `GEMINI_API_KEY` (Gemini 2.5 Flash 자연어 파싱 & AI 브리핑)
+- `VWORLD_API_KEY` (브이월드 공동주택 공시가격 & 예상 재산세)
 
-### 2. 프론트엔드 실행 (5173)
-```powershell
-cd frontend
-npm install
-npm run dev
-```
-
-브라우저에서 `http://localhost:5173` 접속 후 우측 상단 **`공공 API 동기화`** 버튼을 눌러 원하는 구(예: `11680` 강남구)의 실거래가를 Supabase DB에 바로 적재할 수 있습니다.
+### 프론트엔드 (Vercel)
+- `VITE_API_BASE_URL` (Render 백엔드 URL)
+- `VITE_KAKAO_JS_KEY` (카카오맵 JavaScript 키)
