@@ -282,7 +282,25 @@ public class PublicApiSyncService {
                         .retrieve()
                         .body(Map.class);
 
-                if (res != null && res.get("documents") instanceof List<?> docs && !docs.isEmpty()) {
+                List<?> docs = (res != null && res.get("documents") instanceof List<?> d) ? d : List.of();
+
+                // 도로명/지번 주소 검색이 실패하면 "동 + 아파트명" 키워드 검색으로 폴백
+                if (docs.isEmpty()) {
+                    URI kwUri = UriComponentsBuilder.fromUriString("https://dapi.kakao.com/v2/local/search/keyword.json")
+                            .queryParam("query", c.getUmdNm() + " " + c.getAptName())
+                            .queryParam("size", 1)
+                            .build()
+                            .encode()
+                            .toUri();
+                    Map<String, Object> kwRes = restClient.get()
+                            .uri(kwUri)
+                            .header(HttpHeaders.AUTHORIZATION, "KakaoAK " + kakaoKey)
+                            .retrieve()
+                            .body(Map.class);
+                    docs = (kwRes != null && kwRes.get("documents") instanceof List<?> d) ? d : List.of();
+                }
+
+                if (!docs.isEmpty()) {
                     Map<String, Object> first = (Map<String, Object>) docs.get(0);
                     double lng = Double.parseDouble(String.valueOf(first.get("x")));
                     double lat = Double.parseDouble(String.valueOf(first.get("y")));
@@ -297,6 +315,13 @@ public class PublicApiSyncService {
             }
         }
         return new SyncResult(updated, skipped, "카카오 좌표 변환 완료");
+    }
+
+    @Transactional
+    public Map<String, Integer> refreshPoiDistances() {
+        int subwayUpdated = complexRepository.updateNearestSubwayForMissing();
+        int elemUpdated = complexRepository.updateNearestElemForMissing();
+        return Map.of("subwayUpdated", subwayUpdated, "elemUpdated", elemUpdated);
     }
 
     @Transactional

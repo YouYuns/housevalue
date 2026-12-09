@@ -1,5 +1,6 @@
 package com.housevalue.controller;
 
+import com.housevalue.service.AutoSyncScheduler;
 import com.housevalue.service.PublicApiSyncService;
 import com.housevalue.service.PublicApiSyncService.SyncResult;
 import lombok.RequiredArgsConstructor;
@@ -13,6 +14,7 @@ import java.util.Map;
 public class AdminSyncController {
 
     private final PublicApiSyncService syncService;
+    private final AutoSyncScheduler autoSyncScheduler;
 
     /** 예: POST /api/admin/sync/trades?sggCd=11680&dealYmd=202610 */
     @PostMapping("/trades")
@@ -34,14 +36,30 @@ public class AdminSyncController {
 
     /** 카카오 로컬 API로 좌표 없는 단지 PostGIS 좌표 일괄 업데이트 */
     @PostMapping("/geocode")
-    public SyncResult geocode(@RequestParam(defaultValue = "50") int limit) {
-        return syncService.geocodeMissingComplexes(limit);
+    public SyncResult geocode(@RequestParam(defaultValue = "100") int limit) {
+        SyncResult res = syncService.geocodeMissingComplexes(limit);
+        syncService.refreshPoiDistances();
+        return res;
     }
 
     /** apt_trade_history + apt_rent_history -> apt_area_score 5대 점수 재계산 */
     @PostMapping("/scores")
     public Map<String, Object> recalculateScores() {
+        syncService.refreshPoiDistances();
         int updated = syncService.recalculateScores();
         return Map.of("updatedRows", updated, "message", "5대 스코어 재계산 완료");
+    }
+
+    /** 수도권 핵심 15개 구 자동 배치 동기화 즉시 실행 (비동기) */
+    @PostMapping("/auto-now")
+    public Map<String, Object> triggerAutoSync(@RequestParam(defaultValue = "2") int months) {
+        autoSyncScheduler.triggerNowAsync(months);
+        return Map.of("started", true, "message", "수도권 핵심 15개 구 최근 " + months + "개월 실거래가 자동 동기화를 시작했습니다.");
+    }
+
+    /** 현재 DB 적재 현황 및 배치 상태 조회 */
+    @GetMapping("/status")
+    public Map<String, Object> syncStatus() {
+        return autoSyncScheduler.getStatus();
     }
 }

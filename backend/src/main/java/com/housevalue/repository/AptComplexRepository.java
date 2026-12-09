@@ -21,4 +21,59 @@ public interface AptComplexRepository extends JpaRepository<AptComplex, Long> {
 
     @Query(value = "SELECT id FROM apt_complex WHERE location IS NULL LIMIT :limit", nativeQuery = true)
     List<Long> findIdsWithoutLocation(@Param("limit") int limit);
+
+    @Modifying
+    @Query(value = """
+            WITH nearest AS (
+                SELECT
+                    c.id,
+                    sub.name,
+                    ROUND(sub.dist_m)::INT AS dist_m
+                FROM apt_complex c
+                CROSS JOIN LATERAL (
+                    SELECT
+                        p.name,
+                        ST_Distance(c.location::geography, p.location::geography) AS dist_m
+                    FROM poi_place p
+                    WHERE p.category = 'SUBWAY'
+                    ORDER BY c.location <-> p.location
+                    LIMIT 1
+                ) sub
+                WHERE c.location IS NOT NULL
+                  AND (c.nearest_subway_dist_m IS NULL OR c.nearest_subway_name IS NULL)
+            )
+            UPDATE apt_complex c
+            SET nearest_subway_name = n.name,
+                nearest_subway_dist_m = n.dist_m,
+                updated_at = NOW()
+            FROM nearest n
+            WHERE c.id = n.id
+            """, nativeQuery = true)
+    int updateNearestSubwayForMissing();
+
+    @Modifying
+    @Query(value = """
+            WITH nearest AS (
+                SELECT
+                    c.id,
+                    ROUND(sch.dist_m)::INT AS dist_m
+                FROM apt_complex c
+                CROSS JOIN LATERAL (
+                    SELECT
+                        ST_Distance(c.location::geography, p.location::geography) AS dist_m
+                    FROM poi_place p
+                    WHERE p.category = 'ELEM_SCHOOL'
+                    ORDER BY c.location <-> p.location
+                    LIMIT 1
+                ) sch
+                WHERE c.location IS NOT NULL
+                  AND c.nearest_elem_dist_m IS NULL
+            )
+            UPDATE apt_complex c
+            SET nearest_elem_dist_m = n.dist_m,
+                updated_at = NOW()
+            FROM nearest n
+            WHERE c.id = n.id
+            """, nativeQuery = true)
+    int updateNearestElemForMissing();
 }
