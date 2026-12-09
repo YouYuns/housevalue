@@ -522,6 +522,9 @@ public class PublicApiSyncService {
                             .toUri();
                     String basisBody = restClient.get().uri(basisUri).retrieve().body(String.class);
                     Integer hh = extractFieldInt(basisBody, "kaptdaCnt");
+                    if (hh == null || hh <= 0) {
+                        hh = extractFieldInt(basisBody, "hoCnt");
+                    }
 
                     URI dtlUri = UriComponentsBuilder.fromUriString(props.getPublicApi().getEndpoints().getAptDetail())
                             .queryParam("serviceKey", serviceKey)
@@ -570,7 +573,7 @@ public class PublicApiSyncService {
     private int parseIntSafe(String s) {
         if (s == null || s.isBlank()) return 0;
         try {
-            return Integer.parseInt(s.replace(",", "").trim());
+            return (int) Math.round(Double.parseDouble(s.replace(",", "").trim()));
         } catch (NumberFormatException e) {
             return 0;
         }
