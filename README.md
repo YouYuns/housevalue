@@ -55,6 +55,7 @@
 - `KAKAO_REST_API_KEY` (카카오 로컬 좌표 변환 & 카카오 OAuth)
 - `GEMINI_API_KEY` (Gemini 2.5 Flash 자연어 파싱 & AI 브리핑)
 - `VWORLD_API_KEY` (브이월드 공동주택 공시가격 & 예상 재산세)
+- `NAVER_APIHUB_KEY_ID`, `NAVER_APIHUB_KEY` (NAVER API HUB 최신 뉴스 검색 → Gemini 호재 요약)
 
 ### 프론트엔드 (Vercel)
 - `VITE_API_BASE_URL` (Render 백엔드 URL)

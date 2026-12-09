@@ -1328,11 +1328,29 @@ export default function App() {
                     </div>
                   )}
 
-                  {/* Gemini 실시간 웹·뉴스 검색 기반 최신 호재 요약 */}
+                  {/* 네이버 뉴스 + Gemini 실시간 최신 호재 요약 */}
                   {isSelected && newsMap[c.complexId]?.available && (
-                    <div className="mb-2.5 px-3 py-2 rounded-xl bg-violet-50/80 border border-violet-200/70 text-[11px] text-violet-950 leading-relaxed">
-                      <span className="font-extrabold text-violet-700 mr-1">📰 최신 호재·이슈:</span>
-                      {newsMap[c.complexId].summary}
+                    <div className="mb-2.5 px-3 py-2 rounded-xl bg-violet-50/80 border border-violet-200/70 text-[11px] text-violet-950 leading-relaxed space-y-1.5">
+                      <div>
+                        <span className="font-extrabold text-violet-700 mr-1">📰 최신 호재·뉴스:</span>
+                        {newsMap[c.complexId].summary}
+                      </div>
+                      {newsMap[c.complexId].articles?.length > 0 && (
+                        <div className="pt-1 border-t border-violet-200/60 space-y-0.5">
+                          {newsMap[c.complexId].articles.slice(0, 2).map((a, idx) => (
+                            <a
+                              key={idx}
+                              href={a.link}
+                              target="_blank"
+                              rel="noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                              className="block text-[10px] text-violet-700 hover:underline truncate"
+                            >
+                              · {a.title}
+                            </a>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   )}
 

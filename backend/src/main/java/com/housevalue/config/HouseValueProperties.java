@@ -16,6 +16,7 @@ public class HouseValueProperties {
     private Auth auth = new Auth();
     private Gemini gemini = new Gemini();
     private Vworld vworld = new Vworld();
+    private Naver naver = new Naver();
 
     @Getter
     @Setter
@@ -62,5 +63,12 @@ public class HouseValueProperties {
     public static class Vworld {
         private String apiKey = "";
         private String domain = "https://housevalue.vercel.app";
+    }
+
+    @Getter
+    @Setter
+    public static class Naver {
+        private String apiKeyId = "";
+        private String apiKey = "";
     }
 }

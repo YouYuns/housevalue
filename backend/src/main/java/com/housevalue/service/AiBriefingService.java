@@ -24,29 +24,115 @@ public class AiBriefingService {
     private final java.util.Map<Long, Map<String, Object>> newsCache = new java.util.concurrent.ConcurrentHashMap<>();
 
     public Map<String, Object> getLiveNewsCatalyst(Long complexId, String umdNm, String aptName) {
-        String apiKey = props.getGemini().getApiKey();
-        if (apiKey == null || apiKey.isBlank()) {
-            return Map.of("available", false, "reason", "GEMINI_API_KEY 미설정");
-        }
         if (newsCache.containsKey(complexId)) {
             return newsCache.get(complexId);
         }
+
+        String query = ((umdNm != null ? umdNm : "") + " " + (aptName != null ? aptName : "") + " 부동산").trim();
+        List<Map<String, String>> articles = fetchNaverApiHubNews(query);
+        if (articles.isEmpty() && umdNm != null && !umdNm.isBlank()) {
+            articles = fetchNaverApiHubNews(umdNm + " 아파트 재건축 개발 호재");
+        }
+
+        String apiKey = props.getGemini().getApiKey();
+        String summary = null;
+
         try {
-            String prompt = String.format(
-                    "대한민국 '%s %s' 아파트 및 인근 지역의 최근 1년 이내 최신 부동산 뉴스·호재(재건축/리모델링, GTX·지하철 신설, 대규모 개발, 학군)와 유의할 리스크를 웹 검색해서 " +
-                    "핵심만 깔끔한 한국어 2문장(130자 이내, 해요체)으로 요약해라. 확인된 최신 이슈가 없으면 해당 동네의 대표적인 입지·교통 특징을 2문장으로 간결히 설명해라.",
-                    umdNm != null ? umdNm : "", aptName != null ? aptName : ""
-            );
-            String summary = callGeminiText(prompt, false, true);
-            if (summary != null && !summary.isBlank()) {
-                Map<String, Object> out = Map.of("available", true, "summary", summary.trim());
-                newsCache.put(complexId, out);
-                return out;
+            if (!articles.isEmpty() && apiKey != null && !apiKey.isBlank()) {
+                StringBuilder newsContext = new StringBuilder();
+                for (int i = 0; i < articles.size(); i++) {
+                    var a = articles.get(i);
+                    newsContext.append(i + 1).append(". ").append(a.get("title"))
+                            .append(" - ").append(a.get("description")).append("\n");
+                }
+                String prompt = String.format(
+                        "아래는 '%s %s' 관련 최신 네이버 뉴스 기사들이다. 기사 내용만 근거로 ① 핵심 호재/개발 소식 ② 유의할 리스크를 한국어 2문장(130자 이내, 해요체)으로 요약해라.\n%s",
+                        umdNm != null ? umdNm : "", aptName != null ? aptName : "", newsContext
+                );
+                summary = callGeminiText(prompt, false, false);
+            } else if (apiKey != null && !apiKey.isBlank()) {
+                String prompt = String.format(
+                        "대한민국 '%s %s' 아파트 및 인근 지역의 최근 1년 이내 최신 부동산 뉴스·호재(재건축/리모델링, GTX·지하철 신설, 대규모 개발, 학군)와 유의할 리스크를 웹 검색해서 " +
+                        "핵심만 깔끔한 한국어 2문장(130자 이내, 해요체)으로 요약해라. 확인된 최신 이슈가 없으면 해당 동네의 대표적인 입지·교통 특징을 2문장으로 간결히 설명해라.",
+                        umdNm != null ? umdNm : "", aptName != null ? aptName : ""
+                );
+                summary = callGeminiText(prompt, false, true);
             }
         } catch (Exception e) {
             log.warn("Live news catalyst lookup failed for {} {}: {}", umdNm, aptName, e.getMessage());
         }
+
+        if ((summary != null && !summary.isBlank()) || !articles.isEmpty()) {
+            Map<String, Object> out = new java.util.LinkedHashMap<>();
+            out.put("available", true);
+            out.put("source", !articles.isEmpty() ? "NAVER_API_HUB" : "GEMINI_SEARCH");
+            out.put("summary", summary != null && !summary.isBlank()
+                    ? summary.trim()
+                    : "관련 최신 네이버 뉴스 " + articles.size() + "건을 확인해 보세요.");
+            out.put("articles", articles.stream().limit(3).toList());
+            newsCache.put(complexId, out);
+            return out;
+        }
         return Map.of("available", false, "reason", "최신 뉴스 요약 조회 실패");
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Map<String, String>> fetchNaverApiHubNews(String query) {
+        String keyId = props.getNaver().getApiKeyId();
+        String key = props.getNaver().getApiKey();
+        if (keyId == null || keyId.isBlank() || key == null || key.isBlank()) {
+            return List.of();
+        }
+        try {
+            java.net.URI uri = org.springframework.web.util.UriComponentsBuilder
+                    .fromUriString("https://naverapihub.apigw.ntruss.com/search/v1/news")
+                    .queryParam("query", query)
+                    .queryParam("display", 5)
+                    .queryParam("start", 1)
+                    .queryParam("sort", "date")
+                    .queryParam("format", "json")
+                    .build()
+                    .encode()
+                    .toUri();
+
+            Map<String, Object> res = restClient.get()
+                    .uri(uri)
+                    .header("X-NCP-APIGW-API-KEY-ID", keyId.trim())
+                    .header("X-NCP-APIGW-API-KEY", key.trim())
+                    .retrieve()
+                    .body(Map.class);
+
+            if (res == null || !(res.get("items") instanceof List<?> items)) {
+                return List.of();
+            }
+            List<Map<String, String>> out = new java.util.ArrayList<>();
+            for (Object obj : items) {
+                if (!(obj instanceof Map<?, ?> it)) continue;
+                String title = stripHtml(it.get("title"));
+                String desc = stripHtml(it.get("description"));
+                String link = it.get("originallink") != null && !String.valueOf(it.get("originallink")).isBlank()
+                        ? String.valueOf(it.get("originallink"))
+                        : String.valueOf(it.get("link"));
+                if (!title.isBlank()) {
+                    out.add(Map.of("title", title, "description", desc, "link", link));
+                }
+            }
+            return out;
+        } catch (Exception e) {
+            log.warn("NAVER API HUB news search failed for '{}': {}", query, e.getMessage());
+            return List.of();
+        }
+    }
+
+    private String stripHtml(Object val) {
+        if (val == null) return "";
+        return String.valueOf(val)
+                .replaceAll("<[^>]*>", "")
+                .replace("&quot;", "\"")
+                .replace("&amp;", "&")
+                .replace("&lt;", "<")
+                .replace("&gt;", ">")
+                .trim();
     }
 
     @SuppressWarnings("unchecked")

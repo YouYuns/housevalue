@@ -44,3 +44,6 @@ housevalue:
   vworld:
     api-key: ${VWORLD_API_KEY:}
     domain: ${VWORLD_DOMAIN:https://housevalue.vercel.app}
+  naver:
+    api-key-id: ${NAVER_APIHUB_KEY_ID:}
+    api-key: ${NAVER_APIHUB_KEY:}
