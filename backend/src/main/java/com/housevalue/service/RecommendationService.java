@@ -169,6 +169,9 @@ public class RecommendationService {
         if (row.getNearestElemDistM() != null && row.getNearestElemDistM() <= 400) {
             tags.add("초품아");
         }
+        if (row.getNearestParkName() != null && row.getNearestParkDistM() != null && row.getNearestParkDistM() <= 500) {
+            tags.add("공세권 · " + row.getNearestParkName());
+        }
         if (row.getBuildYear() != null) {
             int age = currentYear - row.getBuildYear();
             if (age <= 10) {

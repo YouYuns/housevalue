@@ -34,6 +34,8 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
         Integer getNearestElemDistM();
         String getNearestCatalystName();
         Integer getNearestCatalystDistM();
+        String getNearestParkName();
+        Integer getNearestParkDistM();
         String getLatestDealYm();
         Short getAreaType();
         Long getRecentAvgPrice();
@@ -70,6 +72,8 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
                 c.nearest_elem_dist_m AS nearestElemDistM,
                 cat.name AS nearestCatalystName,
                 cat.dist_m AS nearestCatalystDistM,
+                pk.name AS nearestParkName,
+                pk.dist_m AS nearestParkDistM,
                 ld.latest_deal_ym AS latestDealYm,
                 s.area_type AS areaType,
                 s.recent_avg_price AS recentAvgPrice,
@@ -108,6 +112,16 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
                 ORDER BY c.location <-> p.location
                 LIMIT 1
             ) cat ON TRUE
+            LEFT JOIN LATERAL (
+                SELECT
+                    p.name,
+                    CAST(ROUND(CAST(ST_Distance(CAST(c.location AS geography), CAST(p.location AS geography)) AS NUMERIC)) AS INTEGER) AS dist_m
+                FROM poi_place p
+                WHERE p.category = 'PARK'
+                  AND c.location IS NOT NULL
+                ORDER BY c.location <-> p.location
+                LIMIT 1
+            ) pk ON TRUE
             LEFT JOIN LATERAL (
                 SELECT TO_CHAR(MAX(t.deal_date), 'YY.MM') AS latest_deal_ym
                 FROM apt_trade_history t
@@ -196,7 +210,9 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
                         )
                     ELSE NULL END AS job_dist_m,
                     -- 반경 1km 이내 중·고등학교 수 (학군 밀집도)
-                    COALESCE(sch.mid_high_cnt, 0) AS mid_high_cnt
+                    COALESCE(sch.mid_high_cnt, 0) AS mid_high_cnt,
+                    -- 반경 500m 이내 주요 도시공원(공세권) 여부
+                    COALESCE(pk.has_park, FALSE) AS has_park
                 FROM apt_complex c
                 LEFT JOIN LATERAL (
                     SELECT ROUND(ST_Distance(c.location::geography, p.location::geography))::INT AS dist_m
@@ -212,6 +228,14 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
                       AND c.location IS NOT NULL
                       AND ST_DWithin(c.location::geography, p.location::geography, 1000)
                 ) sch ON TRUE
+                LEFT JOIN LATERAL (
+                    SELECT EXISTS (
+                        SELECT 1 FROM poi_place p
+                        WHERE p.category = 'PARK'
+                          AND c.location IS NOT NULL
+                          AND ST_DWithin(c.location::geography, p.location::geography, 500)
+                    ) AS has_park
+                ) pk ON TRUE
             )
             SELECT
                 ta.complex_id,
@@ -286,14 +310,15 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
                     END) +
                     LEAST(40, ta.trade_count_6m * 4)
                 ))::NUMERIC(5,2) AS score_defense,
-                -- 5) 생활 인프라 + 초품아 + 중·고 학군 밀집도 (0~100)
+                -- 5) 생활 인프라 + 초품아 + 중·고 학군 밀집도 + 공세권 (0~100)
                 LEAST(100, GREATEST(50,
                     (CASE
-                        WHEN c.nearest_elem_dist_m IS NOT NULL AND c.nearest_elem_dist_m <= 400 THEN 82
-                        WHEN c.nearest_elem_dist_m IS NOT NULL AND c.nearest_elem_dist_m <= 800 THEN 72
-                        ELSE 62
+                        WHEN c.nearest_elem_dist_m IS NOT NULL AND c.nearest_elem_dist_m <= 400 THEN 76
+                        WHEN c.nearest_elem_dist_m IS NOT NULL AND c.nearest_elem_dist_m <= 800 THEN 68
+                        ELSE 60
                     END) +
-                    LEAST(18, ca.mid_high_cnt * 4)
+                    LEAST(14, ca.mid_high_cnt * 3) +
+                    (CASE WHEN ca.has_park THEN 10 ELSE 0 END)
                 ))::NUMERIC(5,2) AS score_infra,
                 NOW()
             FROM trade_agg ta
