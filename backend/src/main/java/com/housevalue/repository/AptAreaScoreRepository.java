@@ -101,17 +101,16 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
                 LIMIT 1
             ) cat ON TRUE
             WHERE s.recent_avg_price BETWEEN :minPrice AND :maxPrice
-              AND (:areaMin IS NULL OR s.area_type >= :areaMin)
-              AND (:areaMax IS NULL OR s.area_type <= :areaMax)
-              AND (:sggPrefix IS NULL OR c.sgg_cd LIKE :sggPrefix)
+              AND s.area_type BETWEEN :areaMin AND :areaMax
+              AND c.sgg_cd LIKE :sggPrefix
             ORDER BY totalScore DESC, s.trade_count_6m DESC
             LIMIT :limit
             """, nativeQuery = true)
     List<RankedComplexRow> findRankedTopComplexes(
             @Param("minPrice") long minPrice,
             @Param("maxPrice") long maxPrice,
-            @Param("areaMin") Integer areaMin,
-            @Param("areaMax") Integer areaMax,
+            @Param("areaMin") int areaMin,
+            @Param("areaMax") int areaMax,
             @Param("sggPrefix") String sggPrefix,
             @Param("wPrice") double wPrice,
             @Param("wLocation") double wLocation,

@@ -35,8 +35,8 @@ public class RecommendationService {
         long minPrice = Math.round(ceiling * 0.55);
         long maxPrice = Math.round(ceiling * 1.05);
 
-        Integer areaMin = null;
-        Integer areaMax = null;
+        int areaMin = 0;
+        int areaMax = 9999;
         if ("59".equals(req.getAreaFilter())) {
             areaMin = 45;
             areaMax = 65;
@@ -49,7 +49,7 @@ public class RecommendationService {
 
         String sggPrefix = (req.getRegionPrefix() != null && !req.getRegionPrefix().isBlank())
                 ? req.getRegionPrefix().trim() + "%"
-                : null;
+                : "%";
 
         boolean isInvestment = "INVESTMENT".equalsIgnoreCase(req.getMode());
         double wPrice = isInvestment ? 0.30 : 0.20;
