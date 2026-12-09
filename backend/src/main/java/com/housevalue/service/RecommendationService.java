@@ -85,6 +85,29 @@ public class RecommendationService {
                 wPrice, wLocation, wProduct, wDefense, wInfra, 10
         );
 
+        // 조건이 너무 빡빡해서 5개 미만이면, 예산 상한 내에서 단계적으로 세부 필터를 완화해 최소 TOP 5 보장
+        if (dbRows.size() < 5) {
+            dbRows = scoreRepository.findRankedTopComplexes(
+                    0L, maxPrice, areaMin, areaMax, sggPrefix,
+                    0, 0, 0.0, 0, false,
+                    wPrice, wLocation, wProduct, wDefense, wInfra, 10
+            );
+        }
+        if (dbRows.size() < 5) {
+            dbRows = scoreRepository.findRankedTopComplexes(
+                    0L, maxPrice, 45, 9999, sggPrefix,
+                    0, 0, 0.0, 0, false,
+                    wPrice, wLocation, wProduct, wDefense, wInfra, 10
+            );
+        }
+        if (dbRows.size() < 5 && !"%".equals(sggPrefix)) {
+            dbRows = scoreRepository.findRankedTopComplexes(
+                    0L, maxPrice, 45, 9999, "%",
+                    0, 0, 0.0, 0, false,
+                    wPrice, wLocation, wProduct, wDefense, wInfra, 10
+            );
+        }
+
         AtomicInteger rankCounter = new AtomicInteger(1);
         AtomicInteger llmBudget = new AtomicInteger(3); // 요청당 미캐싱 상위 3개만 Gemini 호출 후 DB 캐싱
 
