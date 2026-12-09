@@ -81,7 +81,7 @@ public class AiBriefingService {
     }
 
     @SuppressWarnings("unchecked")
-    private List<Map<String, String>> fetchNaverApiHubNews(String query) {
+    public List<Map<String, String>> fetchNaverApiHubNews(String query) {
         String keyId = props.getNaver().getApiKeyId();
         String key = props.getNaver().getApiKey();
         if (keyId == null || keyId.isBlank() || key == null || key.isBlank()) {

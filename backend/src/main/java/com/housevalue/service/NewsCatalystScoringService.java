@@ -56,19 +56,23 @@ public class NewsCatalystScoringService {
         int updatedDongs = 0;
         int updatedComplexes = 0;
         int skipped = 0;
+        String lastError = "";
+        List<String> samples = new ArrayList<>();
 
         for (Map<String, Object> row : dongs) {
             String sggCd = String.valueOf(row.get("sgg_cd"));
             String umdNm = String.valueOf(row.get("umd_nm"));
             try {
-                List<String> headlines = fetchNewsHeadlines(naverId.trim(), naverKey.trim(), umdNm);
+                List<String> headlines = fetchNewsHeadlines(umdNm);
                 if (headlines.isEmpty()) {
+                    lastError = umdNm + ": 네이버 뉴스 검색 결과 0건";
                     skipped++;
                     continue;
                 }
 
                 CatalystEval eval = evaluateWithGemini(umdNm, headlines);
                 if (eval == null) {
+                    lastError = umdNm + ": AI 평가 결과 null";
                     skipped++;
                     continue;
                 }
@@ -86,62 +90,39 @@ public class NewsCatalystScoringService {
 
                 updatedDongs++;
                 updatedComplexes += affected;
+                if (samples.size() < 5) {
+                    samples.add(umdNm + "(" + eval.score() + "점: " + joinedTags + ")");
+                }
             } catch (Exception e) {
+                lastError = umdNm + ": " + e.getClass().getSimpleName() + " - " + e.getMessage();
                 log.warn("[NewsCatalyst] {}({}) 분석 실패: {}", umdNm, sggCd, e.getMessage());
                 skipped++;
             }
         }
 
-        return Map.of(
-                "updatedDongs", updatedDongs,
-                "updatedComplexes", updatedComplexes,
-                "skipped", skipped,
-                "message", String.format("AI 실시간 뉴스 호재 분석 완료 (%d개 동 · %d개 단지 반영)", updatedDongs, updatedComplexes)
-        );
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("updatedDongs", updatedDongs);
+        out.put("updatedComplexes", updatedComplexes);
+        out.put("skipped", skipped);
+        out.put("samples", samples);
+        if (!lastError.isBlank()) out.put("lastError", lastError);
+        out.put("message", String.format("AI 실시간 뉴스 호재 분석 완료 (%d개 동 · %d개 단지 반영)", updatedDongs, updatedComplexes));
+        return out;
     }
 
-    @SuppressWarnings("unchecked")
-    private List<String> fetchNewsHeadlines(String keyId, String key, String umdNm) {
+    private List<String> fetchNewsHeadlines(String umdNm) {
         List<String> all = new ArrayList<>();
         String[] queries = {
                 umdNm + " 개발",
-                umdNm + " 재건축",
-                umdNm + " 호재"
+                umdNm + " 재건축"
         };
         for (String q : queries) {
-            try {
-                URI uri = UriComponentsBuilder
-                        .fromUriString("https://naverapihub.apigw.ntruss.com/search/v1/news")
-                        .queryParam("query", q)
-                        .queryParam("display", 5)
-                        .queryParam("start", 1)
-                        .queryParam("sort", "sim")
-                        .queryParam("format", "json")
-                        .build()
-                        .encode()
-                        .toUri();
-
-                String raw = restClient.get()
-                        .uri(uri)
-                        .header("X-NCP-APIGW-API-KEY-ID", keyId)
-                        .header("X-NCP-APIGW-API-KEY", key)
-                        .retrieve()
-                        .body(String.class);
-
-                if (raw == null || raw.isBlank()) continue;
-                Map<String, Object> body = objectMapper.readValue(raw, new TypeReference<>() {});
-                if (body.get("items") instanceof List<?> items) {
-                    for (Object o : items) {
-                        if (!(o instanceof Map<?, ?> m)) continue;
-                        String title = cleanHtml(String.valueOf(m.get("title")));
-                        String desc = cleanHtml(String.valueOf(m.get("description")));
-                        if (!title.isBlank()) {
-                            all.add(title + (desc.isBlank() ? "" : " - " + desc));
-                        }
-                    }
+            for (Map<String, String> art : aiBriefingService.fetchNaverApiHubNews(q)) {
+                String title = art.getOrDefault("title", "");
+                String desc = art.getOrDefault("description", "");
+                if (!title.isBlank()) {
+                    all.add(title + (desc.isBlank() ? "" : " - " + desc));
                 }
-            } catch (Exception e) {
-                log.debug("[NewsCatalyst] 네이버 뉴스 조회 오류({}): {}", q, e.getMessage());
             }
         }
         return all;
