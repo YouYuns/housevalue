@@ -2,6 +2,7 @@ package com.housevalue.controller;
 
 import com.housevalue.dto.SimulateRequest;
 import com.housevalue.dto.SimulateResponse;
+import com.housevalue.service.BudgetSimulatorService;
 import com.housevalue.service.ChatParseService;
 import com.housevalue.service.KakaoInfraService;
 import com.housevalue.service.RecommendationService;
@@ -23,6 +24,7 @@ import java.util.Map;
 public class RecommendationController {
 
     private final RecommendationService recommendationService;
+    private final BudgetSimulatorService budgetSimulatorService;
     private final ChatParseService chatParseService;
     private final VWorldPriceService vWorldPriceService;
     private final KakaoInfraService kakaoInfraService;
@@ -30,6 +32,11 @@ public class RecommendationController {
     @GetMapping("/health")
     public Map<String, String> health() {
         return Map.of("status", "UP", "service", "housevalue");
+    }
+
+    @GetMapping("/policies")
+    public List<?> listPolicies() {
+        return budgetSimulatorService.listPolicies();
     }
 
     @PostMapping("/simulate")

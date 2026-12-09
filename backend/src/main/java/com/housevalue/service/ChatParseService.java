@@ -120,9 +120,26 @@ public class ChatParseService {
             changes.add("일반 LTV 70%");
         }
 
-        if (msg.contains("신생아") || msg.contains("신혼") || msg.contains("디딤돌") || msg.contains("정책대출")) {
+        if (msg.contains("신생아")) {
             req.setPolicyLoanEligible(true);
-            changes.add("정책대출 우대금리");
+            req.setLoanPolicyCode("NEWBORN_SPECIAL");
+            changes.add("신생아 특례대출");
+        } else if (msg.contains("신혼")) {
+            req.setPolicyLoanEligible(true);
+            req.setLoanPolicyCode("NEWLYWED_DIDIMDOL");
+            changes.add("신혼부부 디딤돌");
+        } else if (msg.contains("보금자리")) {
+            req.setPolicyLoanEligible(true);
+            req.setLoanPolicyCode("BOGEUMJARI");
+            changes.add("보금자리론");
+        } else if (msg.contains("디딤돌") || msg.contains("정책대출")) {
+            req.setPolicyLoanEligible(true);
+            req.setLoanPolicyCode("FIRST_HOME_DIDIMDOL");
+            changes.add("생애최초 디딤돌");
+        } else if (msg.contains("일반 주담대") || msg.contains("시중은행")) {
+            req.setPolicyLoanEligible(false);
+            req.setLoanPolicyCode("STANDARD_MORTGAGE");
+            changes.add("시중은행 주담대");
         }
 
         String reply = changes.isEmpty()
@@ -143,14 +160,14 @@ public class ChatParseService {
                     "- regionPrefix: 서울='11', 경기='41', 인천='28', 수도권 전체=''.\n" +
                     "- areaFilter: 10평대='45', 20평대='59', 30평대='84', 40평대+='101+', 전체='ALL'.\n" +
                     "- mode: 실거주='RESIDENCE', 투자/상승='INVESTMENT'.\n" +
-                    "- 신생아 특례/신혼/디딤돌/정책대출 언급 시 policyLoanEligible=true.\n" +
+                    "- loanPolicyCode: 신생아특례='NEWBORN_SPECIAL', 신혼부부디딤돌='NEWLYWED_DIDIMDOL', 생애최초디딤돌='FIRST_HOME_DIDIMDOL', 보금자리론='BOGEUMJARI', 시중주담대='STANDARD_MORTGAGE', 미언급시 현재값 유지.\n" +
                     "- assistantReply: 변경된 조건을 친근한 한국어 1문장으로 요약.\n" +
-                    "현재값: cashManwon=%d, annualIncomeManwon=%d, monthlySavingManwon=%d, regionPrefix='%s', areaFilter='%s', firstTimeBuyer=%s, policyLoanEligible=%s, mode='%s'\n" +
+                    "현재값: cashManwon=%d, annualIncomeManwon=%d, monthlySavingManwon=%d, regionPrefix='%s', areaFilter='%s', firstTimeBuyer=%s, policyLoanEligible=%s, loanPolicyCode='%s', mode='%s'\n" +
                     "사용자 입력: \"%s\"\n" +
-                    "반환 JSON 키: cashManwon(int), annualIncomeManwon(int), monthlySavingManwon(int), yearsLater(int), regionPrefix(string), areaFilter(string), firstTimeBuyer(bool), policyLoanEligible(bool), mode(string), assistantReply(string)",
+                    "반환 JSON 키: cashManwon(int), annualIncomeManwon(int), monthlySavingManwon(int), yearsLater(int), regionPrefix(string), areaFilter(string), firstTimeBuyer(bool), policyLoanEligible(bool), loanPolicyCode(string), mode(string), assistantReply(string)",
                     current.getCashManwon(), current.getAnnualIncomeManwon(), current.getMonthlySavingManwon(),
                     current.getRegionPrefix(), current.getAreaFilter(), current.isFirstTimeBuyer(),
-                    current.isPolicyLoanEligible(), current.getMode(), msg.replace("\"", "'")
+                    current.isPolicyLoanEligible(), current.getLoanPolicyCode(), current.getMode(), msg.replace("\"", "'")
             );
 
             String raw = aiBriefingService.callGeminiText(prompt, true);
@@ -167,6 +184,10 @@ public class ChatParseService {
             if (parsed.get("areaFilter") instanceof String s) next.setAreaFilter(s);
             if (parsed.get("firstTimeBuyer") instanceof Boolean b) next.setFirstTimeBuyer(b);
             if (parsed.get("policyLoanEligible") instanceof Boolean b) next.setPolicyLoanEligible(b);
+            if (parsed.get("loanPolicyCode") instanceof String s && !s.isBlank()) {
+                next.setLoanPolicyCode(s);
+                next.setPolicyLoanEligible(!"STANDARD_MORTGAGE".equalsIgnoreCase(s));
+            }
             if (parsed.get("mode") instanceof String s && ("INVESTMENT".equalsIgnoreCase(s) || "RESIDENCE".equalsIgnoreCase(s))) {
                 next.setMode(s.toUpperCase());
             }
@@ -233,6 +254,7 @@ public class ChatParseService {
         dst.setMortgageInterestRate(src.getMortgageInterestRate());
         dst.setFirstTimeBuyer(src.isFirstTimeBuyer());
         dst.setPolicyLoanEligible(src.isPolicyLoanEligible());
+        dst.setLoanPolicyCode(src.getLoanPolicyCode());
         dst.setMode(src.getMode());
         dst.setAreaFilter(src.getAreaFilter());
         dst.setRegionPrefix(src.getRegionPrefix());

@@ -35,6 +35,7 @@ const DEFAULT_FORM = {
   mortgageInterestRate: 4.2,
   firstTimeBuyer: true,
   policyLoanEligible: false,
+  loanPolicyCode: 'STANDARD_MORTGAGE',
   mode: 'RESIDENCE',
   areaFilter: 'ALL',
   regionPrefix: '',
@@ -65,6 +66,14 @@ const AREA_OPTIONS = [
   { value: '59', label: '20평대' },
   { value: '84', label: '30평대' },
   { value: '101+', label: '40평대+' },
+]
+
+const POLICY_OPTIONS = [
+  { code: 'STANDARD_MORTGAGE', label: '시중 주담대' },
+  { code: 'NEWBORN_SPECIAL', label: '신생아 특례 (5억)' },
+  { code: 'NEWLYWED_DIDIMDOL', label: '신혼 디딤돌 (4억)' },
+  { code: 'FIRST_HOME_DIDIMDOL', label: '생애최초 디딤돌 (3억)' },
+  { code: 'BOGEUMJARI', label: '보금자리론 (4.2억)' },
 ]
 
 function formatMoney(manwon) {
@@ -788,16 +797,7 @@ export default function App() {
                     onChange={(e) => updateField('firstTimeBuyer', e.target.checked)}
                     className="accent-blue-600 w-3.5 h-3.5"
                   />
-                  생애최초
-                </label>
-                <label className="flex items-center gap-1.5 cursor-pointer font-semibold text-slate-700">
-                  <input
-                    type="checkbox"
-                    checked={form.policyLoanEligible}
-                    onChange={(e) => updateField('policyLoanEligible', e.target.checked)}
-                    className="accent-blue-600 w-3.5 h-3.5"
-                  />
-                  신혼·특례대출
+                  생애최초 (LTV 80%)
                 </label>
                 <button
                   type="button"
@@ -807,6 +807,34 @@ export default function App() {
                   {form.mode === 'RESIDENCE' ? '실거주 우선' : '투자(저평가) 우선'}
                 </button>
               </div>
+            </div>
+
+            {/* 최신 주택금융 대출 정책 선택 */}
+            <div className="bg-white p-3 rounded-xl border border-slate-200 flex flex-wrap items-center gap-1.5">
+              <span className="text-slate-400 font-semibold mr-1">대출 정책</span>
+              {POLICY_OPTIONS.map((p) => {
+                const active = (form.loanPolicyCode || (form.policyLoanEligible ? 'NEWBORN_SPECIAL' : 'STANDARD_MORTGAGE')) === p.code
+                return (
+                  <button
+                    key={p.code}
+                    type="button"
+                    onClick={() => {
+                      setForm((prev) => ({
+                        ...prev,
+                        loanPolicyCode: p.code,
+                        policyLoanEligible: p.code !== 'STANDARD_MORTGAGE',
+                      }))
+                    }}
+                    className={`px-2.5 py-1 rounded-lg font-bold transition ${
+                      active
+                        ? 'bg-violet-600 text-white shadow-sm'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    {p.label}
+                  </button>
+                )
+              })}
             </div>
 
             {/* 네이버부동산 스타일 상세 단지 필터 (세대수 · 역세권 · 주차 · 연식 · 초품아) */}

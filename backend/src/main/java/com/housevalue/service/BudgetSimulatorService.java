@@ -1,28 +1,92 @@
 package com.housevalue.service;
 
+import com.housevalue.domain.LoanPolicy;
 import com.housevalue.dto.SimulateRequest;
 import com.housevalue.dto.SimulateResponse.BudgetSummary;
 import com.housevalue.dto.SimulateResponse.TimelineMilestone;
+import com.housevalue.repository.LoanPolicyRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
+@Slf4j
 @Service
+@RequiredArgsConstructor
 public class BudgetSimulatorService {
 
-    private static final int LOAN_TERM_MONTHS = 360; // 30년 만기
-    private static final double DSR_LIMIT = 0.40;    // 시중은행 DSR 40%
-    private static final double POLICY_DTI_LIMIT = 0.60; // 신생아 특례·디딤돌 DTI 60%
-    private static final long POLICY_MAX_LOAN = 50000L;  // 신생아 특례 최대 5억
-    private static final long POLICY_MAX_HOUSE_PRICE = 90000L; // 신생아 특례 주택가액 상한 9억
-    private static final double ACQUISITION_COST_RATE = 0.025; // 취득세 + 중개보수 약 2.5%
+    private static final int LOAN_TERM_MONTHS = 360;
+    private static final double ACQUISITION_COST_RATE = 0.025;
+
+    private final LoanPolicyRepository policyRepository;
+
+    private static final Map<String, LoanPolicy> DEFAULT_POLICIES = new LinkedHashMap<>();
+    static {
+        DEFAULT_POLICIES.put("NEWBORN_SPECIAL", LoanPolicy.builder()
+                .code("NEWBORN_SPECIAL").name("신생아 특례 디딤돌")
+                .annualRate(new BigDecimal("2.90")).maxLoanManwon(50000L).maxHouseManwon(90000L).maxAreaM2(85)
+                .ltvFirstTime(new BigDecimal("0.80")).ltvNormal(new BigDecimal("0.70"))
+                .incomeRatioLimit(new BigDecimal("0.60")).ratioType("DTI")
+                .summary("출산 2년 이내 · 9억 이하 · 최대 5억 · DTI 60%").build());
+        DEFAULT_POLICIES.put("NEWLYWED_DIDIMDOL", LoanPolicy.builder()
+                .code("NEWLYWED_DIDIMDOL").name("신혼부부 디딤돌")
+                .annualRate(new BigDecimal("3.10")).maxLoanManwon(40000L).maxHouseManwon(60000L).maxAreaM2(85)
+                .ltvFirstTime(new BigDecimal("0.80")).ltvNormal(new BigDecimal("0.70"))
+                .incomeRatioLimit(new BigDecimal("0.60")).ratioType("DTI")
+                .summary("혼인 7년 이내 · 6억 이하 · 최대 4억 · DTI 60%").build());
+        DEFAULT_POLICIES.put("FIRST_HOME_DIDIMDOL", LoanPolicy.builder()
+                .code("FIRST_HOME_DIDIMDOL").name("생애최초 디딤돌")
+                .annualRate(new BigDecimal("3.20")).maxLoanManwon(30000L).maxHouseManwon(50000L).maxAreaM2(85)
+                .ltvFirstTime(new BigDecimal("0.80")).ltvNormal(new BigDecimal("0.70"))
+                .incomeRatioLimit(new BigDecimal("0.60")).ratioType("DTI")
+                .summary("생애최초 무주택 · 5억 이하 · 최대 3억 · DTI 60%").build());
+        DEFAULT_POLICIES.put("BOGEUMJARI", LoanPolicy.builder()
+                .code("BOGEUMJARI").name("보금자리론")
+                .annualRate(new BigDecimal("3.90")).maxLoanManwon(42000L).maxHouseManwon(60000L).maxAreaM2(0)
+                .ltvFirstTime(new BigDecimal("0.80")).ltvNormal(new BigDecimal("0.70"))
+                .incomeRatioLimit(new BigDecimal("0.60")).ratioType("DTI")
+                .summary("6억 이하 · 생애최초 최대 4.2억(일반 3.6억) · DTI 60%").build());
+        DEFAULT_POLICIES.put("STANDARD_MORTGAGE", LoanPolicy.builder()
+                .code("STANDARD_MORTGAGE").name("시중은행 주담대")
+                .annualRate(new BigDecimal("4.20")).maxLoanManwon(60000L).maxHouseManwon(0L).maxAreaM2(0)
+                .ltvFirstTime(new BigDecimal("0.80")).ltvNormal(new BigDecimal("0.70"))
+                .incomeRatioLimit(new BigDecimal("0.40")).ratioType("DSR")
+                .summary("스트레스 DSR 40% · 생애최초 LTV 80%(최대 6억)").build());
+    }
+
+    public List<LoanPolicy> listPolicies() {
+        try {
+            List<LoanPolicy> rows = policyRepository.findAll();
+            if (!rows.isEmpty()) return rows;
+        } catch (Exception e) {
+            log.debug("loan_policy table unavailable, using defaults: {}", e.getMessage());
+        }
+        return List.copyOf(DEFAULT_POLICIES.values());
+    }
+
+    public LoanPolicy resolvePolicy(SimulateRequest req) {
+        String code = req.getLoanPolicyCode();
+        if (code == null || code.isBlank() || "AUTO".equalsIgnoreCase(code)) {
+            code = req.isPolicyLoanEligible() ? "NEWBORN_SPECIAL" : "STANDARD_MORTGAGE";
+        }
+        try {
+            LoanPolicy found = policyRepository.findById(code).orElse(null);
+            if (found != null) return found;
+        } catch (Exception ignored) {
+        }
+        return DEFAULT_POLICIES.getOrDefault(code, DEFAULT_POLICIES.get("STANDARD_MORTGAGE"));
+    }
 
     public BudgetSummary calculateBudget(SimulateRequest req, int yearsLater) {
         double rSave = req.getSavingReturnRate() / 100.0;
         double rIncome = req.getIncomeGrowthRate() / 100.0;
         double rHouse = req.getHousePriceGrowthRate() / 100.0;
 
-        // 1. N년 후 보유 현금 (기존 현금 복리 + 월 저축액 복리)
+        // 1. N년 후 보유 현금
         double futureCash = req.getCashManwon() * Math.pow(1 + rSave, yearsLater);
         if (yearsLater > 0 && req.getMonthlySavingManwon() > 0) {
             double annualSaving = req.getMonthlySavingManwon() * 12.0;
@@ -37,37 +101,44 @@ public class BudgetSimulatorService {
         // 2. N년 후 예상 연봉
         long projectedIncome = Math.round(req.getAnnualIncomeManwon() * Math.pow(1 + rIncome, yearsLater));
 
-        // 3. 적용 금리 & 소득 상환 한도 (신생아 특례/정책대출 vs 일반 주담대)
-        boolean isPolicy = req.isPolicyLoanEligible();
-        double annualRate = isPolicy
-                ? Math.min(req.getMortgageInterestRate(), 2.9) / 100.0
-                : req.getMortgageInterestRate() / 100.0;
+        // 3. 적용 정책 조회 (DB 우선)
+        LoanPolicy policy = resolvePolicy(req);
+        boolean isStandard = "STANDARD_MORTGAGE".equals(policy.getCode());
+
+        double annualRatePct = isStandard
+                ? req.getMortgageInterestRate()
+                : Math.min(req.getMortgageInterestRate(), policy.getAnnualRate().doubleValue());
+        double annualRate = annualRatePct / 100.0;
         double monthlyRate = annualRate / 12.0;
 
-        double incomeRatioLimit = isPolicy ? POLICY_DTI_LIMIT : DSR_LIMIT;
-        double maxAnnualDebtService = projectedIncome * incomeRatioLimit;
+        double incomeLimitRatio = policy.getIncomeRatioLimit().doubleValue();
+        double maxAnnualDebtService = projectedIncome * incomeLimitRatio;
         double existingAnnualDebt = req.getExistingMonthlyDebtManwon() * 12.0;
         double availableMonthlyPayment = Math.max(0, (maxAnnualDebtService - existingAnnualDebt) / 12.0);
 
         long incomeMaxLoan = Math.round(presentValueOfAnnuity(availableMonthlyPayment, monthlyRate, LOAN_TERM_MONTHS));
 
-        // 4. LTV 기반 최대 대출
-        double ltv = req.isFirstTimeBuyer() ? 0.80 : 0.70;
+        double ltv = req.isFirstTimeBuyer()
+                ? policy.getLtvFirstTime().doubleValue()
+                : policy.getLtvNormal().doubleValue();
         long ltvMaxHousePrice = Math.round(projectedCash / (1.0 - ltv + ACQUISITION_COST_RATE));
         long ltvMaxLoan = Math.round(ltvMaxHousePrice * ltv);
 
-        if (isPolicy) {
-            ltvMaxLoan = Math.min(ltvMaxLoan, POLICY_MAX_LOAN); // 신생아 특례 최대 5억
-        } else if (req.isFirstTimeBuyer()) {
-            ltvMaxLoan = Math.min(ltvMaxLoan, 60000L); // 생애최초 일반 주담대 한도 6억
+        long policyLoanCap = policy.getMaxLoanManwon();
+        if ("BOGEUMJARI".equals(policy.getCode()) && !req.isFirstTimeBuyer()) {
+            policyLoanCap = 36000L; // 일반 보금자리론 3.6억
+        }
+        if (policyLoanCap > 0 && (!isStandard || req.isFirstTimeBuyer())) {
+            ltvMaxLoan = Math.min(ltvMaxLoan, policyLoanCap);
         }
 
         long maxLoan = Math.min(incomeMaxLoan, ltvMaxLoan);
         long rawBudget = Math.round((projectedCash + maxLoan) / (1.0 + ACQUISITION_COST_RATE));
 
-        // 신생아 특례대출은 9억 이하 주택 대상 (단, 현금이 충분해 9억 초과 시 일반 주담대 병행 가능하므로 정책대출 한도만 5억 적용)
-        if (isPolicy && rawBudget > POLICY_MAX_HOUSE_PRICE && projectedCash < 45000L) {
-            rawBudget = POLICY_MAX_HOUSE_PRICE;
+        // 정책대출 주택가액 상한 반영 (단, 사용자가 보유 현금만으로 상한을 크게 넘는 경우 예외 허용)
+        long houseCap = policy.getMaxHouseManwon();
+        if (houseCap > 0 && rawBudget > houseCap && projectedCash < houseCap) {
+            rawBudget = houseCap;
         }
 
         long acquisitionCost = Math.round(rawBudget * ACQUISITION_COST_RATE);
@@ -78,11 +149,11 @@ public class BudgetSimulatorService {
         double monthlyIncome = projectedIncome / 12.0;
         double paymentRatio = monthlyIncome > 0 ? Math.round((monthlyPayment / monthlyIncome) * 1000.0) / 10.0 : 0.0;
 
-        String rule = isPolicy
-                ? String.format("신생아·특례대출(연 %.1f%% · 최대 5억 · 9억 이하 · DTI 60%%)", annualRate * 100)
-                : String.format("주담대 %.1f%% · %s · DSR 40%%",
-                        annualRate * 100,
-                        req.isFirstTimeBuyer() ? "생애최초 LTV 80%" : "일반 LTV 70%");
+        String rule = String.format("%s(연 %.1f%% · %s %d%%)",
+                policy.getName(),
+                annualRatePct,
+                policy.getRatioType(),
+                Math.round(incomeLimitRatio * 100));
 
         return BudgetSummary.builder()
                 .yearsLater(yearsLater)

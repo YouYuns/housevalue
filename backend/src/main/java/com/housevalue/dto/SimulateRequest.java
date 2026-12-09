@@ -45,6 +45,9 @@ public class SimulateRequest {
     /** 신혼/신생아특례 여부 (정책대출 우대금리 적용) */
     private boolean policyLoanEligible = false;
 
+    /** 적용 대출 정책 코드: AUTO, NEWBORN_SPECIAL, NEWLYWED_DIDIMDOL, FIRST_HOME_DIDIMDOL, BOGEUMJARI, STANDARD_MORTGAGE */
+    private String loanPolicyCode = "AUTO";
+
     /** 성향 모드: "RESIDENCE" (실거주) 또는 "INVESTMENT" (가치 상승/갈아타기) */
     private String mode = "RESIDENCE";
 
