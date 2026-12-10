@@ -89,7 +89,37 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
     }
 
     @Query(value = """
+            SELECT * FROM (
             SELECT
+                ROW_NUMBER() OVER (
+                    PARTITION BY c.id
+                    ORDER BY ROUND(
+                        LEAST(
+                            100,
+                            GREATEST(
+                                0,
+                                (COALESCE(s.score_price, 0) * CAST(:wPrice AS NUMERIC)) +
+                                (COALESCE(s.score_location, 0) * CAST(:wLocation AS NUMERIC)) +
+                                (COALESCE(s.score_product, 0) * CAST(:wProduct AS NUMERIC)) +
+                                (COALESCE(s.score_defense, 0) * CAST(:wDefense AS NUMERIC)) +
+                                (COALESCE(s.score_infra, 0) * CAST(:wInfra AS NUMERIC)) +
+                                (CASE
+                                    WHEN CAST(:workLat AS DOUBLE PRECISION) = 0 OR c.location IS NULL THEN 0
+                                    WHEN ST_Distance(CAST(c.location AS geography), CAST(ST_SetSRID(ST_MakePoint(CAST(:workLng AS DOUBLE PRECISION), CAST(:workLat AS DOUBLE PRECISION)), 4326) AS geography)) <= 3500
+                                        THEN 12 * CAST(:workWeight AS NUMERIC)
+                                    WHEN ST_Distance(CAST(c.location AS geography), CAST(ST_SetSRID(ST_MakePoint(CAST(:workLng AS DOUBLE PRECISION), CAST(:workLat AS DOUBLE PRECISION)), 4326) AS geography)) <= 7000
+                                        THEN 8 * CAST(:workWeight AS NUMERIC)
+                                    WHEN ST_Distance(CAST(c.location AS geography), CAST(ST_SetSRID(ST_MakePoint(CAST(:workLng AS DOUBLE PRECISION), CAST(:workLat AS DOUBLE PRECISION)), 4326) AS geography)) <= 12000
+                                        THEN 4 * CAST(:workWeight AS NUMERIC)
+                                    WHEN ST_Distance(CAST(c.location AS geography), CAST(ST_SetSRID(ST_MakePoint(CAST(:workLng AS DOUBLE PRECISION), CAST(:workLat AS DOUBLE PRECISION)), 4326) AS geography)) <= 18000
+                                        THEN 0
+                                    ELSE -5 * CAST(:workWeight AS NUMERIC)
+                                END)
+                            )
+                        ),
+                        1
+                    ) DESC, s.trade_count_6m DESC
+                ) AS complex_rn,
                 s.id AS scoreId,
                 c.id AS complexId,
                 c.apt_name AS aptName,
@@ -202,7 +232,9 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
               AND (:minParking = 0 OR COALESCE(c.parking_per_household, 0) >= CAST(:minParking AS NUMERIC))
               AND (:minBuildYear = 0 OR (c.build_year IS NOT NULL AND c.build_year >= :minBuildYear))
               AND (:elemOnly = FALSE OR (c.nearest_elem_dist_m IS NOT NULL AND c.nearest_elem_dist_m <= 400))
-            ORDER BY totalScore DESC, s.trade_count_6m DESC
+            ) ranked
+            WHERE ranked.complex_rn <= 2
+            ORDER BY ranked.totalScore DESC, ranked.tradeCount6m DESC
             LIMIT :limit
             """, nativeQuery = true)
     List<RankedComplexRow> findRankedTopComplexes(
@@ -391,12 +423,13 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
                 -- 3) 상품성 + 대단지 규모 + 연식 U자형/재건축 용적률 + 주차 + 지역 대장주 위상 + 1군 브랜드 (0~100)
                 LEAST(100, GREATEST(40,
                     (CASE
-                        WHEN COALESCE(c.total_households, 0) >= 3000 THEN 32
-                        WHEN COALESCE(c.total_households, 0) >= 2000 THEN 29
-                        WHEN COALESCE(c.total_households, 0) >= 1500 THEN 26
-                        WHEN COALESCE(c.total_households, 0) >= 1000 THEN 23
-                        WHEN COALESCE(c.total_households, 0) >= 500 THEN 18
-                        WHEN COALESCE(c.total_households, 0) >= 300 THEN 13
+                        WHEN c.total_households IS NULL THEN 18
+                        WHEN c.total_households >= 3000 THEN 32
+                        WHEN c.total_households >= 2000 THEN 29
+                        WHEN c.total_households >= 1500 THEN 26
+                        WHEN c.total_households >= 1000 THEN 23
+                        WHEN c.total_households >= 500 THEN 18
+                        WHEN c.total_households >= 300 THEN 13
                         ELSE 8
                     END) +
                     (CASE
