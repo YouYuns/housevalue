@@ -10,7 +10,6 @@ import {
   X,
 } from 'lucide-react'
 import Header from './components/Header'
-import FilterPanel from './components/FilterPanel'
 import ComplexCard from './components/ComplexCard'
 import MapView from './components/MapView'
 import LeftDrawer from './components/LeftDrawer'
@@ -44,8 +43,8 @@ export default function App() {
   const [assistantMsg, setAssistantMsg] = useState(
     '가진 돈, 연봉, 아이 계획, 출퇴근·투자 성향 등을 문장으로 편하게 입력해 보세요.'
   )
-  const [showFilters, setShowFilters] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [drawerTab, setDrawerTab] = useState('FILTER') // 'FILTER' | 'BOOKMARK'
   const [loginPromptOpen, setLoginPromptOpen] = useState(false)
   const [areaUnit, setAreaUnit] = useState('pyeong') // 'pyeong' | 'sqm'
   const [bookmarks, setBookmarks] = useState([])
@@ -301,24 +300,31 @@ export default function App() {
         saveStatus={auth.saveStatus}
         onLogin={auth.login}
         onLogout={auth.logout}
-        showFilters={showFilters}
-        onToggleFilters={() => setShowFilters((v) => !v)}
-        onOpenDrawer={() => setDrawerOpen(true)}
+        onOpenDrawer={() => {
+          setDrawerTab('FILTER')
+          setDrawerOpen(true)
+        }}
         bookmarkCount={bookmarks.length}
       />
 
       <LeftDrawer
         open={drawerOpen}
+        initialTab={drawerTab}
         onClose={() => setDrawerOpen(false)}
         user={auth.user}
         onLogin={auth.login}
+        form={form}
+        onUpdateField={updateField}
+        onSelectPolicy={selectPolicy}
+        onResetProfile={resetProfile}
+        areaUnit={areaUnit}
+        onToggleAreaUnit={() => setAreaUnit((u) => (u === 'pyeong' ? 'sqm' : 'pyeong'))}
         bookmarks={bookmarks}
         onRemoveBookmark={removeBookmark}
         onSelectBookmark={(b) => {
           setSelectedId(`${b.complexId}-${b.areaType}`)
           setMobileTab('MAP')
         }}
-        areaUnit={areaUnit}
       />
 
       {/* 비로그인 시 찜하기 로그인 유도 모달 */}
@@ -413,14 +419,20 @@ export default function App() {
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 text-xs">
             <button
               type="button"
-              onClick={() => setShowFilters((v) => !v)}
+              onClick={() => {
+                setDrawerTab('FILTER')
+                setDrawerOpen(true)
+              }}
               className="px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 font-bold whitespace-nowrap shrink-0"
             >
               현금 {formatMoney(form.cashManwon)} · 연봉 {formatMoney(form.annualIncomeManwon)}
             </button>
             <button
               type="button"
-              onClick={() => setShowFilters((v) => !v)}
+              onClick={() => {
+                setDrawerTab('FILTER')
+                setDrawerOpen(true)
+              }}
               className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 font-semibold whitespace-nowrap shrink-0"
             >
               {regionLabel} · {areaLabel}
@@ -438,7 +450,10 @@ export default function App() {
             {form.workplaceQuery && (
               <button
                 type="button"
-                onClick={() => setShowFilters((v) => !v)}
+                onClick={() => {
+                  setDrawerTab('FILTER')
+                  setDrawerOpen(true)
+                }}
                 className="px-2 py-1 rounded-full bg-indigo-50 text-indigo-700 font-bold whitespace-nowrap shrink-0"
               >
                 💼 직장: {form.workplaceQuery}
@@ -524,18 +539,8 @@ export default function App() {
         </div>
       </section>
 
-      {showFilters && (
-        <FilterPanel
-          form={form}
-          onUpdateField={updateField}
-          onSelectPolicy={selectPolicy}
-          areaUnit={areaUnit}
-          onToggleAreaUnit={() => setAreaUnit((u) => (u === 'pyeong' ? 'sqm' : 'pyeong'))}
-        />
-      )}
-
-      {/* 모바일 전용 [지도 보기 | 목록 보기] 전환 바 */}
-      <div className="lg:hidden bg-white border-b border-slate-200 px-3 py-2 flex items-center gap-2 sticky top-[52px] z-20">
+      {/* 모바일 전용(768px 미만) [지도 보기 | 목록 보기] 전환 바 */}
+      <div className="md:hidden bg-white border-b border-slate-200 px-3 py-2 flex items-center gap-2 sticky top-[52px] z-20">
         <button
           type="button"
           onClick={() => setMobileTab('MAP')}
@@ -558,13 +563,13 @@ export default function App() {
         </button>
       </div>
 
-      {/* 메인 콘텐츠 */}
-      <div className="flex-1 max-w-[1440px] w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4">
+      {/* 메인 콘텐츠 (768px 이상부터 좌측 지도 + 우측 추천 목록 나란히 표시) */}
+      <div className="flex-1 max-w-[1440px] w-full mx-auto p-3 sm:p-4 grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-4">
         {/* 좌측: 카카오맵 (전체 높이 활용) */}
         <main
-          className={`lg:col-span-7 flex flex-col gap-2.5 ${
-            mobileTab === 'MAP' ? 'flex' : 'hidden lg:flex'
-          } h-[calc(100vh-14rem)] min-h-[460px] lg:h-[calc(100vh-12.5rem)]`}
+          className={`md:col-span-7 flex flex-col gap-2.5 ${
+            mobileTab === 'MAP' ? 'flex' : 'hidden md:flex'
+          } h-[calc(100vh-14rem)] min-h-[460px] md:h-[calc(100vh-12rem)]`}
         >
           <div className="flex-1 bg-white rounded-2xl p-1.5 border border-slate-200/80 shadow-sm relative min-h-[360px]">
             {loading && complexes.length === 0 && (
@@ -599,7 +604,7 @@ export default function App() {
 
             {/* 모바일 하단 선택 단지 미리보기 카드 */}
             {selectedComplex && (
-              <div className="lg:hidden absolute bottom-3 left-3 right-3 z-20 bg-white rounded-2xl p-3.5 shadow-xl border border-slate-200">
+              <div className="md:hidden absolute bottom-3 left-3 right-3 z-20 bg-white rounded-2xl p-3.5 shadow-xl border border-slate-200">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
@@ -647,9 +652,9 @@ export default function App() {
 
         {/* 우측: 추천 아파트 TOP 목록 */}
         <section
-          className={`lg:col-span-5 bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 shadow-sm flex-col ${
-            mobileTab === 'LIST' ? 'flex' : 'hidden lg:flex'
-          } lg:h-[calc(100vh-12.5rem)]`}
+          className={`md:col-span-5 bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 shadow-sm flex-col ${
+            mobileTab === 'LIST' ? 'flex' : 'hidden md:flex'
+          } md:h-[calc(100vh-12rem)]`}
         >
           <div className="flex items-center justify-between mb-2 shrink-0">
             <div>

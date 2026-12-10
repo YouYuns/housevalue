@@ -32,9 +32,10 @@ function loadKakaoSdk(appKey) {
 
 function formatEok(manwon) {
   if (!manwon) return '-'
-  const eok = Math.floor(manwon / 10000)
-  const rest = Math.round((manwon % 10000) / 1000)
-  if (eok === 0) return `${manwon.toLocaleString()}만`
+  if (manwon < 10000) return `${manwon.toLocaleString()}만`
+  const roundedCheon = Math.round(manwon / 1000)
+  const eok = Math.floor(roundedCheon / 10)
+  const rest = roundedCheon % 10
   return rest > 0 ? `${eok}.${rest}억` : `${eok}억`
 }
 

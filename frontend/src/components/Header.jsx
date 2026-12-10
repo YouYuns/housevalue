@@ -1,5 +1,5 @@
 import React from 'react'
-import { SlidersHorizontal, LogOut, CheckCircle2, Menu } from 'lucide-react'
+import { LogOut, CheckCircle2, Menu } from 'lucide-react'
 
 export default function Header({
   user,
@@ -7,8 +7,6 @@ export default function Header({
   saveStatus,
   onLogin,
   onLogout,
-  showFilters,
-  onToggleFilters,
   onOpenDrawer,
   bookmarkCount = 0,
 }) {
@@ -85,19 +83,6 @@ export default function Header({
               <span>{authLoading ? '로그인...' : '로그인'}</span>
             </button>
           )}
-
-          <button
-            type="button"
-            onClick={onToggleFilters}
-            className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 border transition ${
-              showFilters
-                ? 'bg-blue-600 border-blue-600 text-white'
-                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-            }`}
-          >
-            <SlidersHorizontal className="w-3.5 h-3.5" />
-            <span>직접 설정</span>
-          </button>
         </div>
       </div>
     </header>
