@@ -443,39 +443,12 @@ export default function App() {
 
       {/* 메인 콘텐츠 */}
       <div className="flex-1 max-w-[1440px] w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4">
-        {/* 좌측: 연도별 탭 + 카카오맵 */}
+        {/* 좌측: 카카오맵 (전체 높이 활용) */}
         <main
           className={`lg:col-span-7 flex flex-col gap-2.5 ${
             mobileTab === 'MAP' ? 'flex' : 'hidden lg:flex'
           } h-[calc(100vh-14rem)] min-h-[460px] lg:h-[calc(100vh-12.5rem)]`}
         >
-          {result?.milestones && (
-            <div className="bg-white rounded-2xl p-1.5 border border-slate-200/80 shadow-sm grid grid-cols-4 gap-1.5 shrink-0">
-              {result.milestones.map((m) => {
-                const active = form.yearsLater === m.yearsLater
-                return (
-                  <button
-                    key={m.yearsLater}
-                    type="button"
-                    onClick={() => updateField('yearsLater', m.yearsLater)}
-                    className={`py-1.5 px-2 sm:px-3 rounded-xl text-left transition ${
-                      active
-                        ? 'bg-blue-600 text-white shadow-sm'
-                        : 'bg-slate-50 text-slate-700 hover:bg-slate-100'
-                    }`}
-                  >
-                    <div className={`text-[10px] font-semibold ${active ? 'text-blue-100' : 'text-slate-500'}`}>
-                      {m.yearsLater === 0 ? '지금' : `${m.yearsLater}년 뒤`}
-                    </div>
-                    <div className="text-xs sm:text-sm font-extrabold truncate">
-                      {formatMoney(m.maxPurchaseBudgetManwon)}
-                    </div>
-                  </button>
-                )
-              })}
-            </div>
-          )}
-
           <div className="flex-1 bg-white rounded-2xl p-1.5 border border-slate-200/80 shadow-sm relative min-h-[360px]">
             {loading && complexes.length === 0 && (
               <div className="absolute inset-0 z-30 bg-white/80 backdrop-blur-[2px] flex flex-col items-center justify-center p-6 text-center rounded-2xl gap-2">
@@ -561,13 +534,13 @@ export default function App() {
             mobileTab === 'LIST' ? 'flex' : 'hidden lg:flex'
           } lg:h-[calc(100vh-12.5rem)]`}
         >
-          <div className="flex items-center justify-between mb-3 shrink-0">
+          <div className="flex items-center justify-between mb-2 shrink-0">
             <div>
               <h2 className="font-extrabold text-base text-slate-900">
                 추천 아파트 TOP {complexes.length}
               </h2>
-              <p className="text-xs text-slate-400">
-                {activeMode.label} 기준 · {activeMode.desc}
+              <p className="text-[11px] text-slate-400">
+                {activeMode.desc}
               </p>
             </div>
             <div className="flex items-center gap-1.5">
@@ -595,6 +568,33 @@ export default function App() {
                 </button>
               )}
             </div>
+          </div>
+
+          {/* 목적별 1클릭 맞춤 추천 탭 */}
+          <div className="grid grid-cols-4 gap-1 bg-slate-100 p-1 rounded-xl mb-3 shrink-0">
+            {[
+              { value: 'RESIDENCE', icon: '🏠', label: '실거주' },
+              { value: 'FAMILY_EDU', icon: '👶', label: '아이·학군' },
+              { value: 'COMMUTE', icon: '🚇', label: '출퇴근' },
+              { value: 'INVESTMENT', icon: '📈', label: '미래가치' },
+            ].map((tab) => {
+              const active = (form.mode || 'RESIDENCE') === tab.value
+              return (
+                <button
+                  key={tab.value}
+                  type="button"
+                  onClick={() => updateField('mode', tab.value)}
+                  className={`py-1.5 px-1 rounded-lg text-[11px] font-extrabold transition flex items-center justify-center gap-1 ${
+                    active
+                      ? 'bg-white text-blue-600 shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <span>{tab.icon}</span>
+                  <span className="truncate">{tab.label}</span>
+                </button>
+              )
+            })}
           </div>
 
           <div className="flex-1 overflow-y-auto space-y-2.5 pr-0.5">

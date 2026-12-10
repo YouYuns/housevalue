@@ -32,11 +32,18 @@ public class AiBriefingService {
             return newsCache.get(complexId);
         }
 
-        String query = ((umdNm != null ? umdNm : "") + " " + (aptName != null ? aptName : "") + " 부동산").trim();
-        List<Map<String, String>> articles = fetchNaverApiHubNews(query);
-        if (articles.isEmpty() && umdNm != null && !umdNm.isBlank()) {
-            articles = fetchNaverApiHubNews(umdNm + " 아파트 재건축 개발 호재");
+        String baseQ = ((umdNm != null ? umdNm : "") + " " + (aptName != null ? aptName : "")).trim();
+        List<Map<String, String>> newsArticles = fetchNaverApiHubSearch("news", baseQ + " 개발", 4);
+        if (newsArticles.isEmpty() && umdNm != null && !umdNm.isBlank()) {
+            newsArticles = fetchNaverApiHubSearch("news", umdNm + " 개발", 4);
         }
+        List<Map<String, String>> blogArticles = fetchNaverApiHubSearch("blog", baseQ + " 임장 실거주", 3);
+        List<Map<String, String>> cafeArticles = fetchNaverApiHubSearch("cafearticle", baseQ + " 실거주", 3);
+
+        List<Map<String, String>> articles = new java.util.ArrayList<>();
+        articles.addAll(newsArticles);
+        articles.addAll(blogArticles);
+        articles.addAll(cafeArticles);
 
         String apiKey = props.getGemini().getApiKey();
         String summary = null;
@@ -44,13 +51,17 @@ public class AiBriefingService {
         try {
             if (!articles.isEmpty() && apiKey != null && !apiKey.isBlank()) {
                 StringBuilder newsContext = new StringBuilder();
-                for (int i = 0; i < articles.size(); i++) {
-                    var a = articles.get(i);
-                    newsContext.append(i + 1).append(". ").append(a.get("title"))
-                            .append(" - ").append(a.get("description")).append("\n");
+                for (var a : newsArticles) {
+                    newsContext.append("[뉴스] ").append(a.get("title")).append(" - ").append(a.get("description")).append("\n");
+                }
+                for (var a : blogArticles) {
+                    newsContext.append("[블로그·임장] ").append(a.get("title")).append(" - ").append(a.get("description")).append("\n");
+                }
+                for (var a : cafeArticles) {
+                    newsContext.append("[카페·실거주] ").append(a.get("title")).append(" - ").append(a.get("description")).append("\n");
                 }
                 String prompt = String.format(
-                        "아래는 '%s %s' 관련 최신 네이버 뉴스 기사들이다. 기사 내용만 근거로 ① 핵심 호재/개발 소식 ② 유의할 리스크를 한국어 2문장(130자 이내, 해요체)으로 요약해라.\n%s",
+                        "아래는 '%s %s' 관련 최신 네이버 뉴스·블로그 임장기·카페 실거주 글이다. 근거 기반으로 ① 핵심 호재·실거주 장점 ② 유의할 리스크를 한국어 2문장(130자 이내, 해요체)으로 요약해라.\n%s",
                         umdNm != null ? umdNm : "", aptName != null ? aptName : "", newsContext
                 );
                 summary = callGeminiText(prompt, false, false);
@@ -63,25 +74,30 @@ public class AiBriefingService {
                 summary = callGeminiText(prompt, false, true);
             }
         } catch (Exception e) {
-            log.warn("Live news catalyst lookup failed for {} {}: {}", umdNm, aptName, e.getMessage());
+            log.warn("Live news/blog/cafe catalyst lookup failed for {} {}: {}", umdNm, aptName, e.getMessage());
         }
 
         if ((summary != null && !summary.isBlank()) || !articles.isEmpty()) {
             Map<String, Object> out = new java.util.LinkedHashMap<>();
             out.put("available", true);
-            out.put("source", !articles.isEmpty() ? "NAVER_API_HUB" : "GEMINI_SEARCH");
+            out.put("source", !articles.isEmpty() ? "NAVER_NEWS_BLOG_CAFE" : "GEMINI_SEARCH");
             out.put("summary", summary != null && !summary.isBlank()
                     ? summary.trim()
-                    : "관련 최신 네이버 뉴스 " + articles.size() + "건을 확인해 보세요.");
-            out.put("articles", articles.stream().limit(3).toList());
+                    : String.format("관련 뉴스 %d건 · 블로그 %d건 · 카페 글 %d건을 확인해 보세요.",
+                        newsArticles.size(), blogArticles.size(), cafeArticles.size()));
+            out.put("articles", articles.stream().limit(4).toList());
             newsCache.put(complexId, out);
             return out;
         }
-        return Map.of("available", false, "reason", "최신 뉴스 요약 조회 실패");
+        return Map.of("available", false, "reason", "최신 뉴스·블로그·카페 조회 실패");
+    }
+
+    public List<Map<String, String>> fetchNaverApiHubNews(String query) {
+        return fetchNaverApiHubSearch("news", query, 5);
     }
 
     @SuppressWarnings("unchecked")
-    public List<Map<String, String>> fetchNaverApiHubNews(String query) {
+    public List<Map<String, String>> fetchNaverApiHubSearch(String channel, String query, int display) {
         String keyId = props.getNaver().getApiKeyId();
         String key = props.getNaver().getApiKey();
         if (keyId == null || keyId.isBlank() || key == null || key.isBlank()) {
@@ -89,11 +105,11 @@ public class AiBriefingService {
         }
         try {
             java.net.URI uri = org.springframework.web.util.UriComponentsBuilder
-                    .fromUriString("https://naverapihub.apigw.ntruss.com/search/v1/news")
+                    .fromUriString("https://naverapihub.apigw.ntruss.com/search/v1/" + channel)
                     .queryParam("query", query)
-                    .queryParam("display", 5)
+                    .queryParam("display", display)
                     .queryParam("start", 1)
-                    .queryParam("sort", "date")
+                    .queryParam("sort", "sim")
                     .queryParam("format", "json")
                     .build()
                     .encode()

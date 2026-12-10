@@ -112,28 +112,35 @@ public class NewsCatalystScoringService {
 
     private List<String> fetchNewsHeadlines(String umdNm) {
         List<String> all = new ArrayList<>();
-        String[] queries = {
-                umdNm + " 개발",
-                umdNm + " 재건축"
-        };
-        for (String q : queries) {
-            for (Map<String, String> art : aiBriefingService.fetchNaverApiHubNews(q)) {
+        // 1) 네이버 뉴스 (대형 개발·바이오·GTX·재건축)
+        for (String q : new String[]{ umdNm + " 개발", umdNm + " 재건축" }) {
+            for (Map<String, String> art : aiBriefingService.fetchNaverApiHubSearch("news", q, 4)) {
                 String title = art.getOrDefault("title", "");
                 String desc = art.getOrDefault("description", "");
-                if (!title.isBlank()) {
-                    all.add(title + (desc.isBlank() ? "" : " - " + desc));
-                }
+                if (!title.isBlank()) all.add("[뉴스] " + title + (desc.isBlank() ? "" : " - " + desc));
             }
+        }
+        // 2) 네이버 블로그 (임장기·상권·학군 분석)
+        for (Map<String, String> art : aiBriefingService.fetchNaverApiHubSearch("blog", umdNm + " 아파트 임장 호재", 3)) {
+            String title = art.getOrDefault("title", "");
+            String desc = art.getOrDefault("description", "");
+            if (!title.isBlank()) all.add("[블로그] " + title + (desc.isBlank() ? "" : " - " + desc));
+        }
+        // 3) 네이버 카페 (실거주·부동산 커뮤니티 평판)
+        for (Map<String, String> art : aiBriefingService.fetchNaverApiHubSearch("cafearticle", umdNm + " 아파트 실거주 호재", 3)) {
+            String title = art.getOrDefault("title", "");
+            String desc = art.getOrDefault("description", "");
+            if (!title.isBlank()) all.add("[카페] " + title + (desc.isBlank() ? "" : " - " + desc));
         }
         return all;
     }
 
     private CatalystEval evaluateWithGemini(String umdNm, List<String> headlines) {
-        String joined = String.join("\n", headlines.stream().limit(8).map(h -> "- " + h).toList());
+        String joined = String.join("\n", headlines.stream().limit(10).map(h -> "- " + h).toList());
         String prompt = """
-                너는 대한민국 부동산 입지·개발호재 전문 애널리스트다.
-                아래는 '%s' 일대의 최신 네이버 뉴스 헤드라인과 요약이다.
-                실제 기사에 근거해 이 지역의 부동산 가치 상승에 기여하는 대형 개발 호재(예: 바이오시티/S-DBC, 서울아레나, GTX/신규철도, 복합환승센터, 국제업무지구/MICE, 대규모 재건축/신통기획/1기신도시 선도지구 등)를 평가해 순수 JSON으로만 응답하라.
+                너는 대한민국 부동산 입지·개발호재·실거주 평판 전문 애널리스트다.
+                아래는 '%s' 일대의 최신 네이버 뉴스·블로그 임장기·카페 실거주 글이다.
+                실제 글에 근거해 이 지역의 대형 개발 호재(바이오시티/S-DBC, 서울아레나, GTX/철도, 복합환승센터, MICE, 대규모 재건축/신통기획 등)와 실거주 평판을 종합 평가해 순수 JSON으로만 응답하라.
 
                 채점 기준 (score: 0~20 정수):
                 - 17~20점: 초대형 국가·서울시 핵심 산업/업무/문화 복합개발 착공·확정 (예: 서울 디지털 바이오시티, 용산국제업무지구, 광운대역세권, 마곡 MICE, 잠실 MICE, GTX 환승센터 등)

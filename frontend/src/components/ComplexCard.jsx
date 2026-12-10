@@ -183,7 +183,7 @@ export default function ComplexCard({
       {isSelected && news?.available && (
         <div className="mb-2.5 px-3 py-2 rounded-xl bg-violet-50/80 border border-violet-200/70 text-[11px] text-violet-950 leading-relaxed space-y-1.5">
           <div>
-            <span className="font-extrabold text-violet-700 mr-1">📰 최신 호재·뉴스:</span>
+            <span className="font-extrabold text-violet-700 mr-1">📰 뉴스 · 블로그 임장 · 카페 평판:</span>
             {news.summary}
           </div>
           {news.articles?.length > 0 && (
