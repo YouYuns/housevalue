@@ -70,14 +70,27 @@ public class RecommendationService {
                 ? req.getRegionPrefix().trim() + "%"
                 : "%";
 
-        // 실거주 우선: 입지·환승역(38%) + 상품·대장위상·재건축(27%) + 학군·공세권(18%) + 저평가(10%) + 방어력(7%)
-        // 투자 우선:   저평가(32%) + 입지·호재(25%) + 상품·재건축(23%) + 방어력·환금성(15%) + 학군·인프라(5%)
-        boolean isInvestment = "INVESTMENT".equalsIgnoreCase(req.getMode());
-        double wPrice = isInvestment ? 0.32 : 0.10;
-        double wLocation = isInvestment ? 0.25 : 0.38;
-        double wProduct = isInvestment ? 0.23 : 0.27;
-        double wDefense = isInvestment ? 0.15 : 0.07;
-        double wInfra = isInvestment ? 0.05 : 0.18;
+        // 4대 맞춤 니즈 모드별 가중치:
+        // 1) RESIDENCE  (실거주 균형):      입지38 · 상품27 · 학군18 · 저평가10 · 방어7
+        // 2) INVESTMENT (가치·상승 최우선): 저평가32 · 입지25 · 상품23 · 방어15 · 학군5
+        // 3) FAMILY_EDU (아이·육아·학군):   학군36 · 상품26 · 입지22 · 방어9  · 저평가7
+        // 4) COMMUTE    (출퇴근·역세권):    입지48 · 상품22 · 학군12 · 저평가10 · 방어8
+        String mode = req.getMode() != null ? req.getMode().toUpperCase() : "RESIDENCE";
+        double wPrice, wLocation, wProduct, wDefense, wInfra;
+        switch (mode) {
+            case "INVESTMENT" -> {
+                wPrice = 0.32; wLocation = 0.25; wProduct = 0.23; wDefense = 0.15; wInfra = 0.05;
+            }
+            case "FAMILY_EDU" -> {
+                wPrice = 0.07; wLocation = 0.22; wProduct = 0.26; wDefense = 0.09; wInfra = 0.36;
+            }
+            case "COMMUTE" -> {
+                wPrice = 0.10; wLocation = 0.48; wProduct = 0.22; wDefense = 0.08; wInfra = 0.12;
+            }
+            default -> {
+                wPrice = 0.10; wLocation = 0.38; wProduct = 0.27; wDefense = 0.07; wInfra = 0.18;
+            }
+        }
 
         double growthFactor = Math.pow(1 + req.getHousePriceGrowthRate() / 100.0, req.getYearsLater());
         double annualRate = (req.isPolicyLoanEligible()

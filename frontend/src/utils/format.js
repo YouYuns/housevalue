@@ -48,6 +48,13 @@ export const AREA_OPTIONS = [
   { value: '101+', label: '40평대+', sqmLabel: '101㎡+' },
 ]
 
+export const MODE_OPTIONS = [
+  { value: 'RESIDENCE', label: '실거주 균형', desc: '입지 38% · 상품·위상 27% · 학군 18%' },
+  { value: 'FAMILY_EDU', label: '아이·학군 우선', desc: '학군·초품아 36% · 상품 26% · 입지 22%' },
+  { value: 'COMMUTE', label: '출퇴근·역세권', desc: '입지·환승역 48% · 상품 22% · 학군 12%' },
+  { value: 'INVESTMENT', label: '가치·미래상승', desc: '저평가 32% · 입지·호재 25% · 재건축 23%' },
+]
+
 export const POLICY_OPTIONS = [
   { code: 'STANDARD_MORTGAGE', label: '시중 주담대 (6억)' },
   { code: 'NEWBORN_SPECIAL', label: '신생아 특례 (4억)' },

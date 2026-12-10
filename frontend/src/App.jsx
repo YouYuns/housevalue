@@ -22,6 +22,7 @@ import {
   EXAMPLE_PROMPTS,
   REGION_OPTIONS,
   AREA_OPTIONS,
+  MODE_OPTIONS,
   formatMoney,
   toPyeongLabel,
 } from './utils/format'
@@ -37,8 +38,10 @@ export default function App() {
   })
 
   const [chatInput, setChatInput] = useState('')
+  const [lastUserQuery, setLastUserQuery] = useState('')
+  const [lastParsedTags, setLastParsedTags] = useState([])
   const [assistantMsg, setAssistantMsg] = useState(
-    '가진 돈과 연봉을 편하게 입력하거나 직접 조절해 보세요.'
+    '가진 돈, 연봉, 아이 계획, 출퇴근·투자 성향 등을 문장으로 편하게 입력해 보세요.'
   )
   const [showFilters, setShowFilters] = useState(false)
   const [areaUnit, setAreaUnit] = useState('pyeong') // 'pyeong' | 'sqm'
@@ -194,11 +197,13 @@ export default function App() {
     if (!text) return
     setLoading(true)
     setError(null)
+    setLastUserQuery(text)
     try {
       const data = await api.chatSimulate(text, form)
       setForm(data.updatedForm)
       setResult(data.simulation)
       setAssistantMsg(data.assistantReply)
+      setLastParsedTags(data.changedTags || [])
       setSelectedId(null)
       setChatInput('')
     } catch (e) {
@@ -226,11 +231,14 @@ export default function App() {
   const resetProfile = () => {
     setForm(DEFAULT_FORM)
     setSelectedId(null)
+    setLastUserQuery('')
+    setLastParsedTags([])
     setAssistantMsg('조건을 기본값으로 되돌렸어요.')
   }
 
   const regionLabel = REGION_OPTIONS.find((r) => r.value === form.regionPrefix)?.label || '수도권 전체'
   const areaLabel = AREA_OPTIONS.find((a) => a.value === form.areaFilter)?.label || '10~30평대'
+  const activeMode = MODE_OPTIONS.find((m) => m.value === form.mode) || MODE_OPTIONS[0]
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F5F7FA] text-slate-900">
@@ -343,11 +351,54 @@ export default function App() {
             ))}
           </div>
 
-          {assistantMsg && (
-            <p className="text-[11px] sm:text-xs text-slate-500 flex items-center gap-1.5 truncate">
-              <Sparkles className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-              <span className="truncate">{assistantMsg}</span>
-            </p>
+          {lastUserQuery ? (
+            <div className="bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-2 space-y-1.5">
+              <div className="flex items-start justify-between gap-2">
+                <div className="text-xs text-slate-800 leading-snug">
+                  <span className="inline-block px-1.5 py-0.5 rounded bg-slate-900 text-white text-[10px] font-bold mr-1.5 align-middle">
+                    내 질문
+                  </span>
+                  <span className="font-semibold">“{lastUserQuery}”</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLastUserQuery('')
+                    setLastParsedTags([])
+                  }}
+                  className="text-slate-400 hover:text-slate-600 shrink-0"
+                  title="질문 닫기"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <div className="flex items-start gap-1.5 text-xs text-blue-700 leading-relaxed">
+                <Sparkles className="w-3.5 h-3.5 text-blue-600 shrink-0 mt-0.5" />
+                <span>{assistantMsg}</span>
+              </div>
+              {lastParsedTags.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                  {lastParsedTags.map((tag) => (
+                    <span
+                      key={tag}
+                      className="px-2 py-0.5 rounded-full bg-blue-50 border border-blue-200/70 text-blue-700 text-[10px] font-bold"
+                    >
+                      ✓ {tag}
+                    </span>
+                  ))}
+                  <span className="px-2 py-0.5 rounded-full bg-indigo-50 border border-indigo-200/70 text-indigo-700 text-[10px] font-bold">
+                    가중치: {activeMode.label} ({activeMode.desc})
+                  </span>
+                </div>
+              )}
+            </div>
+          ) : (
+            assistantMsg && (
+              <p className="text-[11px] sm:text-xs text-slate-500 flex items-center gap-1.5 truncate">
+                <Sparkles className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                <span className="truncate">{assistantMsg}</span>
+              </p>
+            )
           )}
 
           {syncStatus?.running && (
@@ -519,7 +570,7 @@ export default function App() {
                 추천 아파트 TOP {complexes.length}
               </h2>
               <p className="text-xs text-slate-400">
-                {form.mode === 'INVESTMENT' ? '저평가 · 가치상승 기준' : '역세권 · 살기 좋은 기준'}
+                {activeMode.label} 기준 · {activeMode.desc}
               </p>
             </div>
             <div className="flex items-center gap-1.5">

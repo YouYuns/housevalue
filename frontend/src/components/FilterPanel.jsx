@@ -1,5 +1,5 @@
 import React from 'react'
-import { REGION_OPTIONS, AREA_OPTIONS, POLICY_OPTIONS, formatMoney } from '../utils/format'
+import { REGION_OPTIONS, AREA_OPTIONS, POLICY_OPTIONS, MODE_OPTIONS, formatMoney } from '../utils/format'
 
 const HOUSEHOLD_OPTIONS = [
   { v: 0, l: '전체' },
@@ -229,8 +229,8 @@ export default function FilterPanel({ form, onUpdateField, onSelectPolicy, areaU
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 ml-auto">
-            <label className="flex items-center gap-1.5 cursor-pointer font-semibold text-slate-700">
+          <div className="flex flex-wrap items-center gap-2 ml-auto">
+            <label className="flex items-center gap-1.5 cursor-pointer font-semibold text-slate-700 mr-1">
               <input
                 type="checkbox"
                 checked={form.firstTimeBuyer}
@@ -239,13 +239,24 @@ export default function FilterPanel({ form, onUpdateField, onSelectPolicy, areaU
               />
               생애최초
             </label>
-            <button
-              type="button"
-              onClick={() => onUpdateField('mode', form.mode === 'RESIDENCE' ? 'INVESTMENT' : 'RESIDENCE')}
-              className="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 font-bold"
-            >
-              {form.mode === 'RESIDENCE' ? '실거주 우선' : '투자(저평가) 우선'}
-            </button>
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="text-slate-400 font-semibold mr-0.5">평가 기준</span>
+              {MODE_OPTIONS.map((m) => (
+                <button
+                  key={m.value}
+                  type="button"
+                  onClick={() => onUpdateField('mode', m.value)}
+                  title={m.desc}
+                  className={`px-2.5 py-1 rounded-lg font-bold transition ${
+                    form.mode === m.value
+                      ? 'bg-blue-600 text-white shadow-sm'
+                      : 'bg-blue-50 text-blue-700 hover:bg-blue-100'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 

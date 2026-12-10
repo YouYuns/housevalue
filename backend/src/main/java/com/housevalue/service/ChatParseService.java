@@ -109,13 +109,34 @@ public class ChatParseService {
             changes.add("평형: 전체");
         }
 
-        // 7. 성향(실거주 vs 투자) & 자격
-        if (msg.contains("투자") || msg.contains("갈아타") || msg.contains("오를") || msg.contains("상승")) {
+        // 7. 성향(실거주 / 투자·가치 / 아이·학군 / 출퇴근) & 세부 조건 파싱
+        if (msg.contains("아이") || msg.contains("아기") || msg.contains("자녀") || msg.contains("육아")
+                || msg.contains("학군") || msg.contains("초품아") || msg.contains("학교") || msg.contains("학원")) {
+            req.setMode("FAMILY_EDU");
+            changes.add("모드: 아이·육아/학군 우선");
+            if (msg.contains("초품아")) {
+                req.setElemOnly(true);
+                changes.add("초품아 필수");
+            }
+        } else if (msg.contains("출퇴근") || msg.contains("출근") || msg.contains("직장") || msg.contains("초역세권")) {
+            req.setMode("COMMUTE");
+            changes.add("모드: 출퇴근·역세권 우선");
+        } else if (msg.contains("투자") || msg.contains("가치") || msg.contains("갈아타") || msg.contains("오를")
+                || msg.contains("상승") || msg.contains("재건축") || msg.contains("저평가")) {
             req.setMode("INVESTMENT");
-            changes.add("모드: 가치상승 우선");
+            changes.add("모드: 가치·미래상승 우선");
         } else if (msg.contains("실거주") || msg.contains("살기 좋은")) {
             req.setMode("RESIDENCE");
-            changes.add("모드: 실거주 우선");
+            changes.add("모드: 실거주 균형");
+        }
+
+        if (msg.contains("대단지")) {
+            req.setMinHouseholds(Math.max(req.getMinHouseholds(), 500));
+            changes.add("500세대+ 대단지");
+        }
+        if (msg.contains("신축") || msg.contains("준신축")) {
+            req.setMaxBuildAge(10);
+            changes.add("10년 이내 신축");
         }
 
         if (msg.contains("생애최초") || msg.contains("첫 집") || msg.contains("첫집")) {
@@ -165,12 +186,15 @@ public class ChatParseService {
                     "- 'N년 뒤/후'를 명시하지 않으면 yearsLater는 반드시 0(현재 기준).\n" +
                     "- regionPrefix: 서울='11', 경기='41', 인천='28', 수도권 전체=''.\n" +
                     "- areaFilter: 10평대='39', 20평(49㎡)='49', 24~25평(59㎡)='59', 20평대 전체='20s', 30평대(74~84㎡)='84', 40평대+='101+', 전체='ALL'.\n" +
-                    "- mode: 실거주='RESIDENCE', 투자/상승='INVESTMENT'.\n" +
+                    "- mode: 실거주 균형='RESIDENCE', 투자/가치/미래상승/재건축='INVESTMENT', 아이/육아/자녀/학군/초품아='FAMILY_EDU', 출퇴근/역세권 최우선='COMMUTE'.\n" +
+                    "- elemOnly: 초품아를 명시적으로 원하면 true, 아니면 현재값 유지.\n" +
+                    "- minHouseholds: 대단지를 원하면 500 또는 1000, 아니면 현재값 유지.\n" +
                     "- loanPolicyCode: 신생아특례='NEWBORN_SPECIAL', 신혼부부디딤돌='NEWLYWED_DIDIMDOL', 생애최초디딤돌='FIRST_HOME_DIDIMDOL', 보금자리론='BOGEUMJARI', 시중주담대='STANDARD_MORTGAGE', 미언급시 현재값 유지.\n" +
-                    "- assistantReply: 변경된 조건을 친근한 한국어 1문장으로 요약.\n" +
+                    "- changedTags: 이번 질문에서 해석해 반영한 핵심 조건들을 짧은 태그 배열(최대 6개)로 반환.\n" +
+                    "- assistantReply: 사용자의 질문 의도(예산·정책·라이프스타일/아이계획/가치우선 등)를 어떻게 해석해 어떤 가중치로 평가했는지 친절하고 구체적인 한국어 1~2문장으로 설명.\n" +
                     "현재값: cashManwon=%d, annualIncomeManwon=%d, monthlySavingManwon=%d, regionPrefix='%s', areaFilter='%s', firstTimeBuyer=%s, policyLoanEligible=%s, loanPolicyCode='%s', mode='%s'\n" +
                     "사용자 입력: \"%s\"\n" +
-                    "반환 JSON 키: cashManwon(int), annualIncomeManwon(int), monthlySavingManwon(int), yearsLater(int), regionPrefix(string), areaFilter(string), firstTimeBuyer(bool), policyLoanEligible(bool), loanPolicyCode(string), mode(string), assistantReply(string)",
+                    "반환 JSON 키: cashManwon(int), annualIncomeManwon(int), monthlySavingManwon(int), yearsLater(int), regionPrefix(string), areaFilter(string), firstTimeBuyer(bool), policyLoanEligible(bool), loanPolicyCode(string), mode(string), elemOnly(bool), minHouseholds(int), changedTags(string array), assistantReply(string)",
                     current.getCashManwon(), current.getAnnualIncomeManwon(), current.getMonthlySavingManwon(),
                     current.getRegionPrefix(), current.getAreaFilter(), current.isFirstTimeBuyer(),
                     current.isPolicyLoanEligible(), current.getLoanPolicyCode(), current.getMode(), msg.replace("\"", "'")
@@ -194,15 +218,29 @@ public class ChatParseService {
                 next.setLoanPolicyCode(s);
                 next.setPolicyLoanEligible(!"STANDARD_MORTGAGE".equalsIgnoreCase(s));
             }
-            if (parsed.get("mode") instanceof String s && ("INVESTMENT".equalsIgnoreCase(s) || "RESIDENCE".equalsIgnoreCase(s))) {
-                next.setMode(s.toUpperCase());
+            if (parsed.get("mode") instanceof String s) {
+                String m = s.toUpperCase();
+                if ("INVESTMENT".equals(m) || "RESIDENCE".equals(m) || "FAMILY_EDU".equals(m) || "COMMUTE".equals(m)) {
+                    next.setMode(m);
+                }
             }
+            if (parsed.get("elemOnly") instanceof Boolean b) next.setElemOnly(b);
+            if (parsed.get("minHouseholds") instanceof Number n && n.intValue() >= 0) next.setMinHouseholds(n.intValue());
+
+            List<String> tags = new ArrayList<>();
+            if (parsed.get("changedTags") instanceof List<?> list) {
+                for (Object item : list) {
+                    String t = String.valueOf(item).trim();
+                    if (!t.isBlank() && tags.size() < 6) tags.add(t);
+                }
+            }
+            if (tags.isEmpty()) tags.add("AI 분석 완료");
 
             String reply = parsed.get("assistantReply") instanceof String s && !s.isBlank()
                     ? s.trim()
                     : "AI가 입력하신 조건을 반영해 최신 아파트 TOP 10을 다시 계산했어요!";
 
-            return new ParseResult(next, reply, List.of("AI 분석 완료"));
+            return new ParseResult(next, reply, tags);
         } catch (Exception e) {
             log.warn("Gemini chat parse failed, falling back to regex: {}", e.getMessage());
             return null;
