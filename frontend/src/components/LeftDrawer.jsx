@@ -10,6 +10,8 @@ import { formatMoney, formatArea, toWalkMin } from '../utils/format'
 export default function LeftDrawer({
   open,
   onClose,
+  user,
+  onLogin,
   bookmarks,
   onRemoveBookmark,
   onSelectBookmark,
@@ -80,7 +82,25 @@ export default function LeftDrawer({
 
         {/* 본문 */}
         <div className="flex-1 overflow-y-auto p-3 space-y-2.5">
-          {bookmarks.length === 0 ? (
+          {!user ? (
+            <div className="py-12 px-4 text-center space-y-3">
+              <Star className="w-9 h-9 text-amber-400 mx-auto" />
+              <div className="text-sm font-extrabold text-slate-800">로그인 후 이용해 주세요</div>
+              <p className="text-xs text-slate-500 leading-relaxed">
+                카카오 로그인을 하면 찜한 단지와 비교표가 계정에 저장되어 PC와 모바일 어디서나 그대로 볼 수 있어요.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  onClose()
+                  onLogin?.()
+                }}
+                className="w-full py-2.5 rounded-xl bg-[#FEE500] hover:bg-[#F5DC00] text-[#191919] text-xs font-extrabold shadow-sm transition"
+              >
+                카카오로 3초 로그인하기
+              </button>
+            </div>
+          ) : bookmarks.length === 0 ? (
             <div className="py-12 px-4 text-center space-y-2">
               <Star className="w-8 h-8 text-slate-200 mx-auto" />
               <div className="text-xs font-bold text-slate-600">아직 찜한 단지가 없어요</div>

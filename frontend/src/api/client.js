@@ -81,4 +81,28 @@ export const api = {
       body: JSON.stringify({ profile, lastChatSummary }),
     })
   },
+
+  getBookmarks(token) {
+    return requestJson('/api/bookmarks', {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+  },
+
+  saveBookmark(token, complex) {
+    return requestJson('/api/bookmarks', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(complex),
+    })
+  },
+
+  deleteBookmark(token, complexId, areaType) {
+    return requestJson(`/api/bookmarks/${complexId}/${areaType}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    })
+  },
 }

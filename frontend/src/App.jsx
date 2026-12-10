@@ -18,6 +18,7 @@ import { useKakaoAuth } from './hooks/useKakaoAuth'
 import { api } from './api/client'
 import {
   STORAGE_KEY,
+  AUTH_TOKEN_KEY,
   DEFAULT_FORM,
   EXAMPLE_PROMPTS,
   REGION_OPTIONS,
@@ -45,15 +46,9 @@ export default function App() {
   )
   const [showFilters, setShowFilters] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [loginPromptOpen, setLoginPromptOpen] = useState(false)
   const [areaUnit, setAreaUnit] = useState('pyeong') // 'pyeong' | 'sqm'
-  const [bookmarks, setBookmarks] = useState(() => {
-    try {
-      const raw = localStorage.getItem('zippin_bookmarks_v1')
-      return raw ? JSON.parse(raw) : []
-    } catch {
-      return []
-    }
-  })
+  const [bookmarks, setBookmarks] = useState([])
   const [mobileTab, setMobileTab] = useState('MAP')
   const [result, setResult] = useState(() => {
     try {
@@ -73,25 +68,6 @@ export default function App() {
   const [tradeHistoryMap, setTradeHistoryMap] = useState({})
   const [infraMap, setInfraMap] = useState({})
   const [newsMap, setNewsMap] = useState({})
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('zippin_bookmarks_v1', JSON.stringify(bookmarks))
-    } catch {}
-  }, [bookmarks])
-
-  const toggleBookmark = useCallback((complex) => {
-    const key = `${complex.complexId}-${complex.areaType}`
-    setBookmarks((prev) => {
-      const exists = prev.some((b) => `${b.complexId}-${b.areaType}` === key)
-      if (exists) return prev.filter((b) => `${b.complexId}-${b.areaType}` !== key)
-      return [complex, ...prev].slice(0, 20)
-    })
-  }, [])
-
-  const removeBookmark = useCallback((key) => {
-    setBookmarks((prev) => prev.filter((b) => `${b.complexId}-${b.areaType}` !== key))
-  }, [])
   const abortRef = useRef(null)
 
   const auth = useKakaoAuth({
@@ -101,6 +77,49 @@ export default function App() {
     setAssistantMsg,
     setError,
   })
+
+  // 로그인 시 DB에서 내 찜 목록 불러오기 / 로그아웃 시 초기화
+  useEffect(() => {
+    if (!auth.user) {
+      setBookmarks([])
+      return
+    }
+    const token = localStorage.getItem(AUTH_TOKEN_KEY)
+    if (!token) return
+    api
+      .getBookmarks(token)
+      .then((d) => setBookmarks(d?.bookmarks || []))
+      .catch(() => {})
+  }, [auth.user])
+
+  const toggleBookmark = useCallback(
+    async (complex) => {
+      const token = localStorage.getItem(AUTH_TOKEN_KEY)
+      if (!auth.user || !token) {
+        setLoginPromptOpen(true)
+        return
+      }
+      const key = `${complex.complexId}-${complex.areaType}`
+      const exists = bookmarks.some((b) => `${b.complexId}-${b.areaType}` === key)
+      if (exists) {
+        setBookmarks((prev) => prev.filter((b) => `${b.complexId}-${b.areaType}` !== key))
+        api.deleteBookmark(token, complex.complexId, complex.areaType).catch(() => {})
+      } else {
+        setBookmarks((prev) => [complex, ...prev].slice(0, 30))
+        api.saveBookmark(token, complex).catch(() => {})
+      }
+    },
+    [auth.user, bookmarks]
+  )
+
+  const removeBookmark = useCallback((key) => {
+    const token = localStorage.getItem(AUTH_TOKEN_KEY)
+    const [cid, at] = key.split('-')
+    setBookmarks((prev) => prev.filter((b) => `${b.complexId}-${b.areaType}` !== key))
+    if (token && cid && at) {
+      api.deleteBookmark(token, Number(cid), Number(at)).catch(() => {})
+    }
+  }, [])
 
   useEffect(() => {
     try {
@@ -291,6 +310,8 @@ export default function App() {
       <LeftDrawer
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
+        user={auth.user}
+        onLogin={auth.login}
         bookmarks={bookmarks}
         onRemoveBookmark={removeBookmark}
         onSelectBookmark={(b) => {
@@ -299,6 +320,43 @@ export default function App() {
         }}
         areaUnit={areaUnit}
       />
+
+      {/* 비로그인 시 찜하기 로그인 유도 모달 */}
+      {loginPromptOpen && (
+        <div
+          onClick={() => setLoginPromptOpen(false)}
+          className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[1px] flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-2xl max-w-xs w-full p-5 shadow-2xl border border-slate-200 text-center space-y-3"
+          >
+            <div className="text-base font-extrabold text-slate-900">로그인이 필요한 기능이에요</div>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              관심 단지 찜하기와 나란히 비교는 카카오 로그인 후 계정에 안전하게 저장됩니다.
+            </p>
+            <div className="flex flex-col gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setLoginPromptOpen(false)
+                  auth.login()
+                }}
+                className="w-full py-2.5 rounded-xl bg-[#FEE500] hover:bg-[#F5DC00] text-[#191919] text-xs font-extrabold shadow-sm transition"
+              >
+                카카오로 3초 로그인
+              </button>
+              <button
+                type="button"
+                onClick={() => setLoginPromptOpen(false)}
+                className="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold transition"
+              >
+                나중에 할게요
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 상단 검색 + 예산 요약 바 */}
       <section className="bg-white border-b border-slate-200/80">
