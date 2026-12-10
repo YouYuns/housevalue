@@ -1,5 +1,5 @@
 import React from 'react'
-import { SlidersHorizontal, LogOut, CheckCircle2 } from 'lucide-react'
+import { SlidersHorizontal, LogOut, CheckCircle2, Menu } from 'lucide-react'
 
 export default function Header({
   user,
@@ -9,11 +9,26 @@ export default function Header({
   onLogout,
   showFilters,
   onToggleFilters,
+  onOpenDrawer,
+  bookmarkCount = 0,
 }) {
   return (
     <header className="bg-white border-b border-slate-200/80 sticky top-0 z-30">
       <div className="max-w-[1440px] mx-auto px-3 sm:px-4 h-13 py-2 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
+          <button
+            type="button"
+            onClick={onOpenDrawer}
+            title="찜한 단지 · 비교 메뉴 열기"
+            className="relative p-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition shrink-0"
+          >
+            <Menu className="w-4 h-4" />
+            {bookmarkCount > 0 && (
+              <span className="absolute -top-1.5 -right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-white text-[9px] font-black flex items-center justify-center shadow-sm">
+                {bookmarkCount}
+              </span>
+            )}
+          </button>
           <img
             src="/favicon.svg"
             alt="ZIPPIN"

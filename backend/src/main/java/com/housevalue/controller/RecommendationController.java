@@ -10,6 +10,7 @@ import com.housevalue.service.RecommendationService;
 import com.housevalue.service.VWorldPriceService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -26,6 +27,7 @@ public class RecommendationController {
     private final VWorldPriceService vWorldPriceService;
     private final KakaoInfraService kakaoInfraService;
     private final AiBriefingService aiBriefingService;
+    private final JdbcTemplate jdbcTemplate;
 
     @GetMapping("/health")
     public Map<String, String> health() {
@@ -87,5 +89,48 @@ public class RecommendationController {
             @RequestParam(required = false) String aptName
     ) {
         return aiBriefingService.getLiveNewsCatalyst(complexId, umdNm, aptName);
+    }
+
+    /** 단지·평형별 최근 5년 월별 실거래가 추이 + 최근 거래 5건 조회 (차트용) */
+    @GetMapping("/complexes/{complexId}/trade-history")
+    public Map<String, Object> tradeHistory(
+            @PathVariable Long complexId,
+            @RequestParam Integer areaType
+    ) {
+        List<Map<String, Object>> monthly = jdbcTemplate.queryForList("""
+                SELECT
+                    TO_CHAR(deal_date, 'YYYY-MM') AS ym,
+                    ROUND(AVG(deal_amount))::BIGINT AS avg_price,
+                    MAX(deal_amount)::BIGINT AS max_price,
+                    MIN(deal_amount)::BIGINT AS min_price,
+                    COUNT(*)::INT AS deal_count
+                FROM apt_trade_history
+                WHERE complex_id = ?
+                  AND area_type = ?
+                  AND COALESCE(is_canceled, FALSE) = FALSE
+                  AND deal_date >= CURRENT_DATE - INTERVAL '5 years'
+                GROUP BY TO_CHAR(deal_date, 'YYYY-MM')
+                ORDER BY ym ASC
+                """, complexId, areaType);
+
+        List<Map<String, Object>> recentDeals = jdbcTemplate.queryForList("""
+                SELECT
+                    TO_CHAR(deal_date, 'YYYY.MM.DD') AS deal_date,
+                    deal_amount,
+                    floor,
+                    exclu_use_ar
+                FROM apt_trade_history
+                WHERE complex_id = ?
+                  AND area_type = ?
+                  AND COALESCE(is_canceled, FALSE) = FALSE
+                ORDER BY deal_date DESC
+                LIMIT 5
+                """, complexId, areaType);
+
+        return Map.of(
+                "available", !monthly.isEmpty(),
+                "monthly", monthly,
+                "recentDeals", recentDeals
+        );
     }
 }

@@ -13,6 +13,7 @@ import Header from './components/Header'
 import FilterPanel from './components/FilterPanel'
 import ComplexCard from './components/ComplexCard'
 import MapView from './components/MapView'
+import LeftDrawer from './components/LeftDrawer'
 import { useKakaoAuth } from './hooks/useKakaoAuth'
 import { api } from './api/client'
 import {
@@ -43,7 +44,16 @@ export default function App() {
     '가진 돈, 연봉, 아이 계획, 출퇴근·투자 성향 등을 문장으로 편하게 입력해 보세요.'
   )
   const [showFilters, setShowFilters] = useState(false)
+  const [drawerOpen, setDrawerOpen] = useState(false)
   const [areaUnit, setAreaUnit] = useState('pyeong') // 'pyeong' | 'sqm'
+  const [bookmarks, setBookmarks] = useState(() => {
+    try {
+      const raw = localStorage.getItem('zippin_bookmarks_v1')
+      return raw ? JSON.parse(raw) : []
+    } catch {
+      return []
+    }
+  })
   const [mobileTab, setMobileTab] = useState('MAP')
   const [result, setResult] = useState(() => {
     try {
@@ -60,8 +70,28 @@ export default function App() {
   const [syncStatus, setSyncStatus] = useState(null)
 
   const [publicPriceMap, setPublicPriceMap] = useState({})
+  const [tradeHistoryMap, setTradeHistoryMap] = useState({})
   const [infraMap, setInfraMap] = useState({})
   const [newsMap, setNewsMap] = useState({})
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('zippin_bookmarks_v1', JSON.stringify(bookmarks))
+    } catch {}
+  }, [bookmarks])
+
+  const toggleBookmark = useCallback((complex) => {
+    const key = `${complex.complexId}-${complex.areaType}`
+    setBookmarks((prev) => {
+      const exists = prev.some((b) => `${b.complexId}-${b.areaType}` === key)
+      if (exists) return prev.filter((b) => `${b.complexId}-${b.areaType}` !== key)
+      return [complex, ...prev].slice(0, 20)
+    })
+  }, [])
+
+  const removeBookmark = useCallback((key) => {
+    setBookmarks((prev) => prev.filter((b) => `${b.complexId}-${b.areaType}` !== key))
+  }, [])
   const abortRef = useRef(null)
 
   const auth = useKakaoAuth({
@@ -166,6 +196,12 @@ export default function App() {
     const priceKey = `${complexId}-${areaType}`
     let cancelled = false
 
+    if (!tradeHistoryMap[priceKey] && areaType) {
+      api
+        .getTradeHistory(complexId, areaType)
+        .then((d) => !cancelled && d && setTradeHistoryMap((p) => ({ ...p, [priceKey]: d })))
+        .catch(() => {})
+    }
     if (!publicPriceMap[priceKey]) {
       api
         .getPublicPrice(complexId, areaType || 84)
@@ -188,7 +224,7 @@ export default function App() {
     return () => {
       cancelled = true
     }
-  }, [selectedComplex, publicPriceMap, infraMap, newsMap])
+  }, [selectedComplex, publicPriceMap, tradeHistoryMap, infraMap, newsMap])
 
   const handleChatSubmit = async (textOverride) => {
     const text = (textOverride ?? chatInput).trim()
@@ -248,6 +284,20 @@ export default function App() {
         onLogout={auth.logout}
         showFilters={showFilters}
         onToggleFilters={() => setShowFilters((v) => !v)}
+        onOpenDrawer={() => setDrawerOpen(true)}
+        bookmarkCount={bookmarks.length}
+      />
+
+      <LeftDrawer
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        bookmarks={bookmarks}
+        onRemoveBookmark={removeBookmark}
+        onSelectBookmark={(b) => {
+          setSelectedId(`${b.complexId}-${b.areaType}`)
+          setMobileTab('MAP')
+        }}
+        areaUnit={areaUnit}
       />
 
       {/* 상단 검색 + 예산 요약 바 */}
@@ -647,6 +697,9 @@ export default function App() {
                   complex={c}
                   isSelected={itemKey === selectedId}
                   areaUnit={areaUnit}
+                  isBookmarked={bookmarks.some((b) => `${b.complexId}-${b.areaType}` === itemKey)}
+                  onToggleBookmark={toggleBookmark}
+                  tradeHistory={tradeHistoryMap[itemKey]}
                   onSelect={() => {
                     setSelectedId(itemKey)
                     setMobileTab('MAP')

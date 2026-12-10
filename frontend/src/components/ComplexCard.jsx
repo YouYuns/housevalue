@@ -1,12 +1,16 @@
 import React from 'react'
-import { ExternalLink, Building2, Train, Car } from 'lucide-react'
+import { ExternalLink, Building2, Train, Car, Star } from 'lucide-react'
 import { formatMoney, formatArea, toWalkMin } from '../utils/format'
+import TradeHistoryChart from './TradeHistoryChart'
 
 export default function ComplexCard({
   complex: c,
   isSelected,
   onSelect,
   areaUnit = 'pyeong',
+  isBookmarked = false,
+  onToggleBookmark,
+  tradeHistory,
   publicPrice,
   infra,
   news,
@@ -34,6 +38,23 @@ export default function ComplexCard({
               {c.rank}위
             </span>
             <span className="font-extrabold text-[15px] text-slate-900 truncate">{c.aptName}</span>
+            {onToggleBookmark && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onToggleBookmark(c)
+                }}
+                title={isBookmarked ? '찜 해제' : '관심 단지 찜하기'}
+                className={`p-1 rounded-lg transition shrink-0 ${
+                  isBookmarked
+                    ? 'text-amber-500 bg-amber-50'
+                    : 'text-slate-300 hover:text-amber-500 hover:bg-slate-100'
+                }`}
+              >
+                <Star className={`w-3.5 h-3.5 ${isBookmarked ? 'fill-amber-400' : ''}`} />
+              </button>
+            )}
           </div>
           <div className="text-xs text-slate-500 mt-1">
             {c.umdNm} · <span className="font-semibold text-slate-700">{formatArea(c.areaType, areaUnit)}</span> · {c.buildYear || '-'}년 준공
@@ -127,6 +148,9 @@ export default function ComplexCard({
       <p className="text-xs text-slate-600 leading-relaxed bg-[#F8FAFC] rounded-xl p-2.5 border border-slate-100 mb-2.5">
         {c.aiBriefing}
       </p>
+
+      {/* 선택 시 5년 실거래가 추이 차트 */}
+      {isSelected && tradeHistory && <TradeHistoryChart data={tradeHistory} />}
 
       {/* 선택 시 점수 산출 근거 & 반영 데이터 투명 공개 */}
       {isSelected && (

@@ -49,6 +49,10 @@ export const api = {
     return requestJson(`/api/complexes/${complexId}/news-catalyst?${q}`)
   },
 
+  getTradeHistory(complexId, areaType) {
+    return requestJson(`/api/complexes/${complexId}/trade-history?areaType=${areaType}`)
+  },
+
   getKakaoConfig() {
     return requestJson('/api/auth/kakao/config')
   },
