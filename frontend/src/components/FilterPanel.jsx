@@ -1,5 +1,12 @@
 import React from 'react'
-import { REGION_OPTIONS, AREA_OPTIONS, POLICY_OPTIONS, MODE_OPTIONS, formatMoney } from '../utils/format'
+import {
+  REGION_OPTIONS,
+  AREA_OPTIONS,
+  POLICY_OPTIONS,
+  MODE_OPTIONS,
+  WORKPLACE_OPTIONS,
+  formatMoney,
+} from '../utils/format'
 
 const HOUSEHOLD_OPTIONS = [
   { v: 0, l: '전체' },
@@ -258,6 +265,32 @@ export default function FilterPanel({ form, onUpdateField, onSelectPolicy, areaU
               ))}
             </div>
           </div>
+        </div>
+
+        {/* 내 직장 위치 (PostGIS 실시간 출퇴근 거리 반영) */}
+        <div className="bg-white p-3 rounded-xl border border-slate-200 flex flex-wrap items-center gap-1.5">
+          <span className="text-slate-400 font-semibold mr-1">💼 내 직장</span>
+          {WORKPLACE_OPTIONS.map((w) => (
+            <button
+              key={w.value}
+              type="button"
+              onClick={() => onUpdateField('workplaceQuery', w.value)}
+              className={`px-2 py-1 rounded-lg font-bold transition ${
+                (form.workplaceQuery || '') === w.value
+                  ? 'bg-indigo-600 text-white shadow-sm'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              {w.label}
+            </button>
+          ))}
+          <input
+            type="text"
+            value={form.workplaceQuery || ''}
+            onChange={(e) => onUpdateField('workplaceQuery', e.target.value)}
+            placeholder="직접 입력 (예: 용산역, 삼성역)"
+            className="ml-auto px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:border-indigo-500 focus:outline-none text-xs w-44"
+          />
         </div>
 
         {/* 최신 5대 주택금융 대출 정책 선택 */}

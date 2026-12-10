@@ -1,5 +1,6 @@
 package com.housevalue.service;
 
+import com.housevalue.config.HouseValueProperties;
 import com.housevalue.dto.SimulateRequest;
 import com.housevalue.dto.SimulateResponse;
 import com.housevalue.dto.SimulateResponse.BudgetSummary;
@@ -9,13 +10,19 @@ import com.housevalue.repository.AptAreaScoreRepository;
 import com.housevalue.repository.AptAreaScoreRepository.RankedComplexRow;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.util.UriComponentsBuilder;
 
+import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Year;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 @Slf4j
@@ -26,6 +33,30 @@ public class RecommendationService {
     private final BudgetSimulatorService budgetService;
     private final AptAreaScoreRepository scoreRepository;
     private final AiBriefingService aiBriefingService;
+    private final RestClient restClient;
+    private final HouseValueProperties props;
+
+    private static final Map<String, double[]> WORKPLACE_PRESETS = Map.ofEntries(
+            Map.entry("강남", new double[]{37.4979, 127.0276}),
+            Map.entry("강남역", new double[]{37.4979, 127.0276}),
+            Map.entry("여의도", new double[]{37.5216, 126.9242}),
+            Map.entry("광화문", new double[]{37.5759, 126.9769}),
+            Map.entry("종로", new double[]{37.5704, 126.9922}),
+            Map.entry("시청", new double[]{37.5657, 126.9769}),
+            Map.entry("판교", new double[]{37.3948, 127.1112}),
+            Map.entry("마곡", new double[]{37.5658, 126.8276}),
+            Map.entry("마곡나루", new double[]{37.5658, 126.8276}),
+            Map.entry("가산", new double[]{37.4810, 126.8826}),
+            Map.entry("구로", new double[]{37.4853, 126.9014}),
+            Map.entry("가산디지털단지", new double[]{37.4810, 126.8826}),
+            Map.entry("가산·구로", new double[]{37.4810, 126.8826}),
+            Map.entry("성수", new double[]{37.5446, 127.0560}),
+            Map.entry("잠실", new double[]{37.5133, 127.1001}),
+            Map.entry("상암", new double[]{37.5792, 126.8901}),
+            Map.entry("DMC", new double[]{37.5766, 126.8990})
+    );
+
+    private final Map<String, double[]> workplaceGeoCache = new ConcurrentHashMap<>();
 
     public SimulateResponse simulate(SimulateRequest req) {
         BudgetSummary budget = budgetService.calculateBudget(req, req.getYearsLater());
@@ -100,6 +131,12 @@ public class RecommendationService {
         int currentYear = Year.now().getValue();
         int minBuildYear = req.getMaxBuildAge() > 0 ? (currentYear - req.getMaxBuildAge()) : 0;
 
+        // 내 직장 위치 좌표 해석 (프리셋 -> 카카오 키워드 검색 캐싱)
+        double[] workCoord = resolveWorkplaceCoords(req);
+        double workLat = workCoord != null ? workCoord[0] : 0.0;
+        double workLng = workCoord != null ? workCoord[1] : 0.0;
+        double workWeight = "COMMUTE".equals(mode) ? 1.4 : 1.0;
+
         List<RankedComplexRow> dbRows = scoreRepository.findRankedTopComplexes(
                 minPrice, maxPrice, areaMin, areaMax, sggPrefix,
                 req.getMinHouseholds(),
@@ -107,7 +144,8 @@ public class RecommendationService {
                 req.getMinParking(),
                 minBuildYear,
                 req.isElemOnly(),
-                wPrice, wLocation, wProduct, wDefense, wInfra, 10
+                wPrice, wLocation, wProduct, wDefense, wInfra,
+                workLat, workLng, workWeight, 10
         );
 
         // 조건이 너무 빡빡해서 5개 미만이면, 예산 상한 내에서 단계적으로 세부 필터를 완화해 최소 TOP 5 보장
@@ -115,21 +153,24 @@ public class RecommendationService {
             dbRows = scoreRepository.findRankedTopComplexes(
                     0L, maxPrice, areaMin, areaMax, sggPrefix,
                     0, 0, 0.0, 0, false,
-                    wPrice, wLocation, wProduct, wDefense, wInfra, 10
+                    wPrice, wLocation, wProduct, wDefense, wInfra,
+                    workLat, workLng, workWeight, 10
             );
         }
         if (dbRows.size() < 5) {
             dbRows = scoreRepository.findRankedTopComplexes(
                     0L, maxPrice, 20, 9999, sggPrefix,
                     0, 0, 0.0, 0, false,
-                    wPrice, wLocation, wProduct, wDefense, wInfra, 10
+                    wPrice, wLocation, wProduct, wDefense, wInfra,
+                    workLat, workLng, workWeight, 10
             );
         }
         if (dbRows.size() < 5 && !"%".equals(sggPrefix)) {
             dbRows = scoreRepository.findRankedTopComplexes(
                     0L, maxPrice, 20, 9999, "%",
                     0, 0, 0.0, 0, false,
-                    wPrice, wLocation, wProduct, wDefense, wInfra, 10
+                    wPrice, wLocation, wProduct, wDefense, wInfra,
+                    workLat, workLng, workWeight, 10
             );
         }
 
@@ -226,6 +267,10 @@ public class RecommendationService {
                     .dataConfidencePct(confidencePct)
                     .dataSourcesUsed(sourcesUsed)
                     .naverSearchUrl(buildNaverUrl(row.getUmdNm() + " " + row.getAptName()))
+                    .workDistM(row.getWorkDistM())
+                    .estimatedCommuteMin(row.getWorkDistM() != null
+                            ? Math.max(10, (int) Math.round(10 + row.getWorkDistM() / 380.0))
+                            : null)
                     .lat(row.getLat())
                     .lng(row.getLng())
                     .build();
@@ -283,6 +328,52 @@ public class RecommendationService {
             tags.add("전고점 저평가");
         }
         return tags;
+    }
+
+    @SuppressWarnings("unchecked")
+    private double[] resolveWorkplaceCoords(SimulateRequest req) {
+        if (req.getWorkplaceLat() != null && req.getWorkplaceLng() != null
+                && req.getWorkplaceLat() != 0.0 && req.getWorkplaceLng() != 0.0) {
+            return new double[]{req.getWorkplaceLat(), req.getWorkplaceLng()};
+        }
+        String q = req.getWorkplaceQuery() != null ? req.getWorkplaceQuery().trim() : "";
+        if (q.isBlank()) return null;
+
+        for (var e : WORKPLACE_PRESETS.entrySet()) {
+            if (q.equalsIgnoreCase(e.getKey()) || q.contains(e.getKey())) {
+                return e.getValue();
+            }
+        }
+        if (workplaceGeoCache.containsKey(q)) {
+            return workplaceGeoCache.get(q);
+        }
+
+        String kakaoKey = props.getKakao().getRestApiKey();
+        if (kakaoKey == null || kakaoKey.isBlank()) return null;
+        try {
+            URI uri = UriComponentsBuilder.fromUriString("https://dapi.kakao.com/v2/local/search/keyword.json")
+                    .queryParam("query", q)
+                    .queryParam("size", 1)
+                    .build()
+                    .encode()
+                    .toUri();
+            Map<String, Object> res = restClient.get()
+                    .uri(uri)
+                    .header(HttpHeaders.AUTHORIZATION, "KakaoAK " + kakaoKey.trim())
+                    .retrieve()
+                    .body(Map.class);
+            if (res != null && res.get("documents") instanceof List<?> docs && !docs.isEmpty()) {
+                Map<String, Object> d0 = (Map<String, Object>) docs.get(0);
+                double lat = Double.parseDouble(String.valueOf(d0.get("y")));
+                double lng = Double.parseDouble(String.valueOf(d0.get("x")));
+                double[] coords = new double[]{lat, lng};
+                workplaceGeoCache.put(q, coords);
+                return coords;
+            }
+        } catch (Exception e) {
+            log.warn("Workplace geocode failed for '{}': {}", q, e.getMessage());
+        }
+        return null;
     }
 
     private Double toDouble(java.math.BigDecimal bd) {

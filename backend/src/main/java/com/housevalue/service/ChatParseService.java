@@ -139,6 +139,18 @@ public class ChatParseService {
             changes.add("10년 이내 신축");
         }
 
+        // 8. 직장 위치 파싱 (예: "직장 마곡", "강남 출근", "여의도 출퇴근", "가산디지털단지", "판교 출근")
+        String[] knownWorkplaces = {"마곡", "강남", "여의도", "광화문", "판교", "가산", "구로디지털", "성수", "잠실", "상암", "종로", "시청"};
+        if (msg.contains("직장") || msg.contains("출퇴근") || msg.contains("출근") || msg.contains("회사")) {
+            for (String wp : knownWorkplaces) {
+                if (msg.contains(wp)) {
+                    req.setWorkplaceQuery(wp);
+                    changes.add("직장: " + wp);
+                    break;
+                }
+            }
+        }
+
         if (msg.contains("생애최초") || msg.contains("첫 집") || msg.contains("첫집")) {
             req.setFirstTimeBuyer(true);
             changes.add("생애최초 적용");
@@ -189,15 +201,18 @@ public class ChatParseService {
                     "- mode: 실거주 균형='RESIDENCE', 투자/가치/미래상승/재건축='INVESTMENT', 아이/육아/자녀/학군/초품아='FAMILY_EDU', 출퇴근/역세권 최우선='COMMUTE'.\n" +
                     "- elemOnly: 초품아를 명시적으로 원하면 true, 아니면 현재값 유지.\n" +
                     "- minHouseholds: 대단지를 원하면 500 또는 1000, 아니면 현재값 유지.\n" +
+                    "- workplaceQuery: 사용자가 직장/회사/출근 위치(예: 마곡, 강남, 여의도, 가산, 판교, 성수, 광화문, 잠실, 상암 등)를 언급하면 해당 지역명 반환, 미언급시 현재값 유지.\n" +
                     "- loanPolicyCode: 신생아특례='NEWBORN_SPECIAL', 신혼부부디딤돌='NEWLYWED_DIDIMDOL', 생애최초디딤돌='FIRST_HOME_DIDIMDOL', 보금자리론='BOGEUMJARI', 시중주담대='STANDARD_MORTGAGE', 미언급시 현재값 유지.\n" +
                     "- changedTags: 이번 질문에서 해석해 반영한 핵심 조건들을 짧은 태그 배열(최대 6개)로 반환.\n" +
-                    "- assistantReply: 사용자의 질문 의도(예산·정책·라이프스타일/아이계획/가치우선 등)를 어떻게 해석해 어떤 가중치로 평가했는지 친절하고 구체적인 한국어 1~2문장으로 설명.\n" +
-                    "현재값: cashManwon=%d, annualIncomeManwon=%d, monthlySavingManwon=%d, regionPrefix='%s', areaFilter='%s', firstTimeBuyer=%s, policyLoanEligible=%s, loanPolicyCode='%s', mode='%s'\n" +
+                    "- assistantReply: 사용자의 질문 의도(예산·정책·직장 위치·라이프스타일 등)를 어떻게 해석해 어떤 가중치로 평가했는지 친절하고 구체적인 한국어 1~2문장으로 설명.\n" +
+                    "현재값: cashManwon=%d, annualIncomeManwon=%d, monthlySavingManwon=%d, regionPrefix='%s', areaFilter='%s', firstTimeBuyer=%s, policyLoanEligible=%s, loanPolicyCode='%s', mode='%s', workplaceQuery='%s'\n" +
                     "사용자 입력: \"%s\"\n" +
-                    "반환 JSON 키: cashManwon(int), annualIncomeManwon(int), monthlySavingManwon(int), yearsLater(int), regionPrefix(string), areaFilter(string), firstTimeBuyer(bool), policyLoanEligible(bool), loanPolicyCode(string), mode(string), elemOnly(bool), minHouseholds(int), changedTags(string array), assistantReply(string)",
+                    "반환 JSON 키: cashManwon(int), annualIncomeManwon(int), monthlySavingManwon(int), yearsLater(int), regionPrefix(string), areaFilter(string), firstTimeBuyer(bool), policyLoanEligible(bool), loanPolicyCode(string), mode(string), elemOnly(bool), minHouseholds(int), workplaceQuery(string), changedTags(string array), assistantReply(string)",
                     current.getCashManwon(), current.getAnnualIncomeManwon(), current.getMonthlySavingManwon(),
                     current.getRegionPrefix(), current.getAreaFilter(), current.isFirstTimeBuyer(),
-                    current.isPolicyLoanEligible(), current.getLoanPolicyCode(), current.getMode(), msg.replace("\"", "'")
+                    current.isPolicyLoanEligible(), current.getLoanPolicyCode(), current.getMode(),
+                    current.getWorkplaceQuery() != null ? current.getWorkplaceQuery() : "",
+                    msg.replace("\"", "'")
             );
 
             String raw = aiBriefingService.callGeminiText(prompt, true);
@@ -226,6 +241,7 @@ public class ChatParseService {
             }
             if (parsed.get("elemOnly") instanceof Boolean b) next.setElemOnly(b);
             if (parsed.get("minHouseholds") instanceof Number n && n.intValue() >= 0) next.setMinHouseholds(n.intValue());
+            if (parsed.get("workplaceQuery") instanceof String s) next.setWorkplaceQuery(s.trim());
 
             List<String> tags = new ArrayList<>();
             if (parsed.get("changedTags") instanceof List<?> list) {
@@ -307,6 +323,9 @@ public class ChatParseService {
         dst.setMinParking(src.getMinParking());
         dst.setMaxBuildAge(src.getMaxBuildAge());
         dst.setElemOnly(src.isElemOnly());
+        dst.setWorkplaceQuery(src.getWorkplaceQuery());
+        dst.setWorkplaceLat(src.getWorkplaceLat());
+        dst.setWorkplaceLng(src.getWorkplaceLng());
         return dst;
     }
 }

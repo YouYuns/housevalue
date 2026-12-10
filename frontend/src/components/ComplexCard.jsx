@@ -10,6 +10,7 @@ export default function ComplexCard({
   areaUnit = 'pyeong',
   isBookmarked = false,
   onToggleBookmark,
+  workplaceQuery = '',
   tradeHistory,
   publicPrice,
   infra,
@@ -101,6 +102,11 @@ export default function ComplexCard({
         {c.dropRateFromPeak != null && c.dropRateFromPeak > 0 && (
           <span className="px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 font-semibold">
             최고가보다 {c.dropRateFromPeak}% 저렴
+          </span>
+        )}
+        {c.workDistM != null && (
+          <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-bold">
+            💼 {workplaceQuery || '직장'} 약 {c.estimatedCommuteMin}분 ({(c.workDistM / 1000).toFixed(1)}km)
           </span>
         )}
         {c.nearestSubwayName && (

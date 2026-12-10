@@ -71,4 +71,11 @@ public class SimulateRequest {
 
     /** 초품아(초등학교 400m 이내)만 보기 */
     private boolean elemOnly = false;
+
+    /** 내 직장 위치 키워드 (예: "마곡", "강남역", "여의도", "가산디지털단지", "판교" 등) */
+    private String workplaceQuery = "";
+
+    /** 직장 좌표 (직접 전달 시 우선 사용, 미전달 시 workplaceQuery를 카카오 API/프리셋으로 변환) */
+    private Double workplaceLat;
+    private Double workplaceLng;
 }

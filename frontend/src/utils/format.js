@@ -22,6 +22,7 @@ export const DEFAULT_FORM = {
   minParking: 0,
   maxBuildAge: 0,
   elemOnly: false,
+  workplaceQuery: '',
 }
 
 export const EXAMPLE_PROMPTS = [
@@ -46,6 +47,19 @@ export const AREA_OPTIONS = [
   { value: '20s', label: '20평대 전체', sqmLabel: '49~59㎡' },
   { value: '84', label: '30평대', sqmLabel: '74~84㎡' },
   { value: '101+', label: '40평대+', sqmLabel: '101㎡+' },
+]
+
+export const WORKPLACE_OPTIONS = [
+  { value: '', label: '미지정' },
+  { value: '마곡', label: '마곡' },
+  { value: '강남', label: '강남' },
+  { value: '여의도', label: '여의도' },
+  { value: '광화문', label: '광화문' },
+  { value: '가산·구로', label: '가산·구로' },
+  { value: '판교', label: '판교' },
+  { value: '성수', label: '성수' },
+  { value: '잠실', label: '잠실' },
+  { value: '상암', label: '상암' },
 ]
 
 export const MODE_OPTIONS = [

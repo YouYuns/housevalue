@@ -83,6 +83,7 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
         BigDecimal getScoreInfra();
         BigDecimal getTotalScore();
         String getAiSummary();
+        Integer getWorkDistM();
         Double getLat();
         Double getLng();
     }
@@ -124,16 +125,37 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
                 s.score_defense AS scoreDefense,
                 s.score_infra AS scoreInfra,
                 ROUND(
-                    (
-                        (COALESCE(s.score_price, 0) * CAST(:wPrice AS NUMERIC)) +
-                        (COALESCE(s.score_location, 0) * CAST(:wLocation AS NUMERIC)) +
-                        (COALESCE(s.score_product, 0) * CAST(:wProduct AS NUMERIC)) +
-                        (COALESCE(s.score_defense, 0) * CAST(:wDefense AS NUMERIC)) +
-                        (COALESCE(s.score_infra, 0) * CAST(:wInfra AS NUMERIC))
+                    LEAST(
+                        100,
+                        GREATEST(
+                            0,
+                            (COALESCE(s.score_price, 0) * CAST(:wPrice AS NUMERIC)) +
+                            (COALESCE(s.score_location, 0) * CAST(:wLocation AS NUMERIC)) +
+                            (COALESCE(s.score_product, 0) * CAST(:wProduct AS NUMERIC)) +
+                            (COALESCE(s.score_defense, 0) * CAST(:wDefense AS NUMERIC)) +
+                            (COALESCE(s.score_infra, 0) * CAST(:wInfra AS NUMERIC)) +
+                            (CASE
+                                WHEN CAST(:workLat AS DOUBLE PRECISION) = 0 OR c.location IS NULL THEN 0
+                                WHEN ST_Distance(CAST(c.location AS geography), CAST(ST_SetSRID(ST_MakePoint(CAST(:workLng AS DOUBLE PRECISION), CAST(:workLat AS DOUBLE PRECISION)), 4326) AS geography)) <= 3500
+                                    THEN 12 * CAST(:workWeight AS NUMERIC)
+                                WHEN ST_Distance(CAST(c.location AS geography), CAST(ST_SetSRID(ST_MakePoint(CAST(:workLng AS DOUBLE PRECISION), CAST(:workLat AS DOUBLE PRECISION)), 4326) AS geography)) <= 7000
+                                    THEN 8 * CAST(:workWeight AS NUMERIC)
+                                WHEN ST_Distance(CAST(c.location AS geography), CAST(ST_SetSRID(ST_MakePoint(CAST(:workLng AS DOUBLE PRECISION), CAST(:workLat AS DOUBLE PRECISION)), 4326) AS geography)) <= 12000
+                                    THEN 4 * CAST(:workWeight AS NUMERIC)
+                                WHEN ST_Distance(CAST(c.location AS geography), CAST(ST_SetSRID(ST_MakePoint(CAST(:workLng AS DOUBLE PRECISION), CAST(:workLat AS DOUBLE PRECISION)), 4326) AS geography)) <= 18000
+                                    THEN 0
+                                ELSE -5 * CAST(:workWeight AS NUMERIC)
+                            END)
+                        )
                     ),
                     1
                 ) AS totalScore,
                 s.ai_summary AS aiSummary,
+                CASE
+                    WHEN CAST(:workLat AS DOUBLE PRECISION) <> 0 AND c.location IS NOT NULL
+                    THEN CAST(ROUND(CAST(ST_Distance(CAST(c.location AS geography), CAST(ST_SetSRID(ST_MakePoint(CAST(:workLng AS DOUBLE PRECISION), CAST(:workLat AS DOUBLE PRECISION)), 4326) AS geography)) AS NUMERIC)) AS INTEGER)
+                    ELSE NULL
+                END AS workDistM,
                 ST_Y(c.location) AS lat,
                 ST_X(c.location) AS lng
             FROM apt_area_score s
@@ -199,6 +221,9 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
             @Param("wProduct") double wProduct,
             @Param("wDefense") double wDefense,
             @Param("wInfra") double wInfra,
+            @Param("workLat") double workLat,
+            @Param("workLng") double workLng,
+            @Param("workWeight") double workWeight,
             @Param("limit") int limit
     );
 

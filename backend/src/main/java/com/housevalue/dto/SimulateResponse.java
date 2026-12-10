@@ -78,6 +78,8 @@ public class SimulateResponse {
         private Integer dataConfidencePct;
         private List<String> dataSourcesUsed;
         private String naverSearchUrl;
+        private Integer workDistM;
+        private Integer estimatedCommuteMin;
         private Double lat;
         private Double lng;
     }

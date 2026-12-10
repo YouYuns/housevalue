@@ -377,6 +377,15 @@ export default function App() {
                 정책대출
               </span>
             )}
+            {form.workplaceQuery && (
+              <button
+                type="button"
+                onClick={() => setShowFilters((v) => !v)}
+                className="px-2 py-1 rounded-full bg-indigo-50 text-indigo-700 font-bold whitespace-nowrap shrink-0"
+              >
+                💼 직장: {form.workplaceQuery}
+              </button>
+            )}
             <button
               type="button"
               onClick={resetProfile}
@@ -699,6 +708,7 @@ export default function App() {
                   areaUnit={areaUnit}
                   isBookmarked={bookmarks.some((b) => `${b.complexId}-${b.areaType}` === itemKey)}
                   onToggleBookmark={toggleBookmark}
+                  workplaceQuery={form.workplaceQuery}
                   tradeHistory={tradeHistoryMap[itemKey]}
                   onSelect={() => {
                     setSelectedId(itemKey)
