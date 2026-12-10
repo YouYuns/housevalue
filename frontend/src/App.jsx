@@ -13,7 +13,6 @@ import Header from './components/Header'
 import FilterPanel from './components/FilterPanel'
 import ComplexCard from './components/ComplexCard'
 import MapView from './components/MapView'
-import SyncModal from './components/SyncModal'
 import { useKakaoAuth } from './hooks/useKakaoAuth'
 import { api } from './api/client'
 import {
@@ -57,7 +56,6 @@ export default function App() {
   const [loading, setLoading] = useState(false)
   const [slowNotice, setSlowNotice] = useState(false)
   const [selectedId, setSelectedId] = useState(null)
-  const [showSync, setShowSync] = useState(false)
   const [error, setError] = useState(null)
   const [syncStatus, setSyncStatus] = useState(null)
 
@@ -250,7 +248,6 @@ export default function App() {
         onLogout={auth.logout}
         showFilters={showFilters}
         onToggleFilters={() => setShowFilters((v) => !v)}
-        onOpenSync={() => setShowSync(true)}
       />
 
       {/* 상단 검색 + 예산 요약 바 */}
@@ -663,13 +660,6 @@ export default function App() {
           </div>
         </section>
       </div>
-
-      {showSync && (
-        <SyncModal
-          onClose={() => setShowSync(false)}
-          onSynced={() => runSimulation(form)}
-        />
-      )}
     </div>
   )
 }

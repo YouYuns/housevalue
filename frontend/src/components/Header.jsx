@@ -1,5 +1,5 @@
 import React from 'react'
-import { Database, SlidersHorizontal, LogOut, CheckCircle2 } from 'lucide-react'
+import { SlidersHorizontal, LogOut, CheckCircle2 } from 'lucide-react'
 
 export default function Header({
   user,
@@ -9,7 +9,6 @@ export default function Header({
   onLogout,
   showFilters,
   onToggleFilters,
-  onOpenSync,
 }) {
   return (
     <header className="bg-white border-b border-slate-200/80 sticky top-0 z-30">
@@ -83,15 +82,6 @@ export default function Header({
           >
             <SlidersHorizontal className="w-3.5 h-3.5" />
             <span>직접 설정</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenSync}
-            title="공공 API 실거래가 동기화"
-            className="p-1.5 sm:p-2 rounded-xl bg-white border border-slate-200 text-slate-500 hover:text-blue-600 hover:border-blue-200 transition"
-          >
-            <Database className="w-4 h-4" />
           </button>
         </div>
       </div>
