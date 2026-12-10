@@ -562,6 +562,7 @@ public class PublicApiSyncService {
                     if (hh == null || hh <= 0) {
                         hh = extractFieldInt(basisBody, "hoCnt");
                     }
+                    String hallType = extractFieldStr(basisBody, "codeHallNm");
 
                     URI dtlUri = UriComponentsBuilder.fromUriString(props.getPublicApi().getEndpoints().getAptDetail())
                             .queryParam("serviceKey", serviceKey)
@@ -572,6 +573,9 @@ public class PublicApiSyncService {
                     int ground = safeZero(extractFieldInt(dtlBody, "kaptdPcnt"));
                     int under = safeZero(extractFieldInt(dtlBody, "kaptdPcntu"));
                     Integer totalParking = (ground + under > 0) ? (ground + under) : null;
+                    int evGround = safeZero(extractFieldInt(dtlBody, "groundElChargerCnt"));
+                    int evUnder = safeZero(extractFieldInt(dtlBody, "undergroundElChargerCnt"));
+                    Integer evChargers = (evGround + evUnder > 0) ? (evGround + evUnder) : null;
 
                     if (hh != null && hh > 0) {
                         if (!assignedKaptInBatch.contains(kaptCode) && !complexRepository.existsByKaptCode(kaptCode)) {
@@ -579,10 +583,18 @@ public class PublicApiSyncService {
                             assignedKaptInBatch.add(kaptCode);
                         }
                         c.setTotalHouseholds(hh);
+                        if (hallType != null && !hallType.isBlank()) {
+                            c.setHallType(hallType.trim());
+                        }
                         if (totalParking != null && totalParking > 0) {
                             c.setTotalParking(totalParking);
                             c.setParkingPerHousehold(BigDecimal.valueOf((double) totalParking / hh)
                                     .setScale(2, java.math.RoundingMode.HALF_UP));
+                            c.setUndergroundParkingRatio(BigDecimal.valueOf((under * 100.0) / totalParking)
+                                    .setScale(1, java.math.RoundingMode.HALF_UP));
+                        }
+                        if (evChargers != null) {
+                            c.setEvChargerCount(evChargers);
                         }
                         complexRepository.save(c);
                         updated++;
@@ -647,21 +659,29 @@ public class PublicApiSyncService {
     }
 
     private Integer extractFieldInt(String body, String fieldName) {
+        String s = extractFieldStr(body, fieldName);
+        if (s == null || s.isBlank()) return null;
+        int v = parseIntSafe(s);
+        return v > 0 ? v : null;
+    }
+
+    @SuppressWarnings("unchecked")
+    private String extractFieldStr(String body, String fieldName) {
         if (body == null || body.isBlank()) return null;
         try {
             if (body.trim().startsWith("{")) {
                 Map<String, Object> root = objectMapper.readValue(body, new TypeReference<>() {});
                 Object item = extractNested(root, "response", "body", "item");
                 if (item instanceof Map<?, ?> m && m.get(fieldName) != null) {
-                    int v = parseIntSafe(String.valueOf(m.get(fieldName)));
-                    return v > 0 ? v : null;
+                    String val = String.valueOf(m.get(fieldName)).trim();
+                    return "null".equalsIgnoreCase(val) ? null : val;
                 }
             } else {
                 Document doc = parseXml(body);
                 NodeList nl = doc.getElementsByTagName(fieldName);
                 if (nl.getLength() > 0 && nl.item(0) != null) {
-                    int v = parseIntSafe(nl.item(0).getTextContent());
-                    return v > 0 ? v : null;
+                    String val = nl.item(0).getTextContent();
+                    return val != null ? val.trim() : null;
                 }
             }
         } catch (Exception ignored) {

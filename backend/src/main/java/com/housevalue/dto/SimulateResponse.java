@@ -51,6 +51,9 @@ public class SimulateResponse {
         private Integer totalHouseholds;
         private Double parkingPerHousehold;
         private Double far;
+        private String hallType;
+        private Double undergroundParkingRatio;
+        private Integer evChargerCount;
         private String nearestSubwayName;
         private Integer nearestSubwayDistM;
         private Integer nearestElemDistM;

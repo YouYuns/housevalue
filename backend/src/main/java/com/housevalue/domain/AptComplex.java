@@ -76,6 +76,15 @@ public class AptComplex {
     @Column(name = "academy_count_1km")
     private Integer academyCount1km;
 
+    @Column(name = "hall_type", length = 30)
+    private String hallType;
+
+    @Column(name = "underground_parking_ratio", precision = 5, scale = 2)
+    private BigDecimal undergroundParkingRatio;
+
+    @Column(name = "ev_charger_count")
+    private Integer evChargerCount;
+
     @Column(name = "created_at")
     private LocalDateTime createdAt;
 

@@ -132,6 +132,21 @@ export default function ComplexCard({
             용적률 {Math.round(c.far)}%
           </span>
         )}
+        {c.hallType && (
+          <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-medium">
+            {c.hallType}
+          </span>
+        )}
+        {c.undergroundParkingRatio != null && c.undergroundParkingRatio >= 50 && (
+          <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-semibold">
+            지하주차 {Math.round(c.undergroundParkingRatio)}%
+          </span>
+        )}
+        {c.evChargerCount != null && c.evChargerCount > 0 && (
+          <span className="px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 font-semibold">
+            ⚡ 전기차 {c.evChargerCount}기
+          </span>
+        )}
       </div>
 
       {/* 5대 가치 점수판 */}
