@@ -91,13 +91,6 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
     @Query(value = """
             SELECT * FROM (
             SELECT
-                ranked.*,
-                ROW_NUMBER() OVER (
-                    PARTITION BY ranked.sggCd
-                    ORDER BY ranked.totalScore DESC, ranked.tradeCount6m DESC
-                ) AS sgg_rn
-            FROM (
-            SELECT
                 ROW_NUMBER() OVER (
                     PARTITION BY c.id
                     ORDER BY ROUND(
@@ -241,9 +234,7 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
               AND (:elemOnly = FALSE OR (c.nearest_elem_dist_m IS NOT NULL AND c.nearest_elem_dist_m <= 400))
             ) ranked
             WHERE ranked.complex_rn = 1
-            ) diverse
-            WHERE (LENGTH(:sggPrefix) >= 5 OR diverse.sgg_rn <= 2)
-            ORDER BY diverse.totalScore DESC, diverse.tradeCount6m DESC
+            ORDER BY ranked.totalScore DESC, ranked.tradeCount6m DESC
             LIMIT :limit
             """, nativeQuery = true)
     List<RankedComplexRow> findRankedTopComplexes(
