@@ -337,6 +337,13 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
                             ST_Distance(c.location::geography, ST_SetSRID(ST_MakePoint(127.1112, 37.3948), 4326)::geography)
                         )
                     ELSE NULL END AS job_dist_m,
+                    -- 한강변 최단 직선거리(m) — 한강생활권 프리미엄 산정용
+                    CASE WHEN c.location IS NOT NULL THEN
+                        ST_Distance(
+                            c.location::geography,
+                            ST_SetSRID(ST_GeomFromText('LINESTRING(126.815 37.584, 126.865 37.567, 126.900 37.547, 126.925 37.535, 126.955 37.523, 126.985 37.515, 127.015 37.522, 127.045 37.533, 127.075 37.527, 127.105 37.528, 127.125 37.545, 127.155 37.568)'), 4326)::geography
+                        )
+                    ELSE NULL END AS han_river_dist_m,
                     -- 반경 1km 이내 중·고등학교 수 및 명문 학군 퀄리티 학교 수
                     COALESCE(sch.mid_high_cnt, 0) AS mid_high_cnt,
                     COALESCE(sch.quality_school_cnt, 0) AS quality_school_cnt,
@@ -442,11 +449,16 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
                         ELSE 0
                     END) +
                     LEAST(4, COALESCE(ca.golden_line_bonus, 0)) +
-                    -- 2-4) AI 실시간 뉴스·블로그·카페 호재(최대 12점) + 광역철도 GTX/신노선(최대 6점)
+                    -- 2-4) AI 실시간 뉴스·블로그·카페 호재(최대 12점) + 광역철도 GTX/신노선(최대 6점) + 한강변 프리미엄(최대 6점)
                     LEAST(12, GREATEST(0, COALESCE(c.ai_catalyst_score, 8) * 0.65)) +
                     (CASE
                         WHEN ca.rail_dist_m IS NOT NULL AND ca.rail_dist_m <= 2000
                         THEN GREATEST(0, LEAST(6, (2000 - ca.rail_dist_m)::NUMERIC / 1000.0 * 6))
+                        ELSE 0
+                    END) +
+                    (CASE
+                        WHEN ca.han_river_dist_m IS NOT NULL AND ca.han_river_dist_m <= 600 THEN 6
+                        WHEN ca.han_river_dist_m IS NOT NULL AND ca.han_river_dist_m <= 1200 THEN 3
                         ELSE 0
                     END)
                 ))::NUMERIC(5,2) AS score_location,
