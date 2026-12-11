@@ -71,26 +71,39 @@ public class AdminSyncController {
     @PostMapping("/meta")
     public SyncResult syncMeta(
             @RequestParam String sggCd,
-            @RequestParam(defaultValue = "40") int limit
+            @RequestParam(defaultValue = "40") int limit,
+            @RequestParam(defaultValue = "false") boolean skipScore
     ) {
         SyncResult res = syncService.syncAptMetaBySgg(sggCd, limit);
-        syncService.recalculateScores();
+        if (!skipScore) {
+            syncService.recalculateScores();
+        }
         return res;
     }
 
     /** 카카오 로컬 상권·학원가(대형마트·병원·학원) DB 일괄 동기화 + 스코어 재계산 */
     @PostMapping("/infra")
-    public Map<String, Object> syncInfra(@RequestParam(defaultValue = "100") int limit) {
+    public Map<String, Object> syncInfra(
+            @RequestParam(defaultValue = "100") int limit,
+            @RequestParam(defaultValue = "false") boolean skipScore
+    ) {
         Map<String, Object> res = kakaoInfraService.syncMissingInfraCounts(limit);
-        syncService.recalculateScores();
+        if (!skipScore) {
+            syncService.recalculateScores();
+        }
         return res;
     }
 
     /** 네이버 실시간 뉴스 + Gemini AI로 법정동별 대형 개발 호재 자동 점수화 + 스코어 재계산 */
     @PostMapping("/news-catalysts")
-    public Map<String, Object> syncNewsCatalysts(@RequestParam(defaultValue = "25") int limit) {
+    public Map<String, Object> syncNewsCatalysts(
+            @RequestParam(defaultValue = "25") int limit,
+            @RequestParam(defaultValue = "false") boolean skipScore
+    ) {
         Map<String, Object> res = newsCatalystScoringService.syncDongNewsCatalysts(limit);
-        syncService.recalculateScores();
+        if (!skipScore) {
+            syncService.recalculateScores();
+        }
         return res;
     }
 

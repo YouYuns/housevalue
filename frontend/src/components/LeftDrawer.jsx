@@ -263,6 +263,11 @@ export default function LeftDrawer({
                     </button>
                   ))}
                 </div>
+                {activePolicyCode !== 'STANDARD_MORTGAGE' && (
+                  <p className="text-[11px] leading-snug text-amber-700 bg-amber-50 border border-amber-200/80 rounded-lg px-2.5 py-1.5">
+                    ※ 정책대출은 주택가액 상한(신생아 9억 · 보금자리/신혼 6억 · 생애최초 5억)이 적용됩니다. 10억 이상 상급지는 <b>시중 주담대</b>를 선택하세요.
+                  </p>
+                )}
               </div>
 
               {/* 3. 지역 & 평형 */}
