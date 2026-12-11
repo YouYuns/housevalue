@@ -12,5 +12,8 @@ jobs:
     steps:
       - name: Ping Render health endpoint
         run: |
-          curl -fsS --max-time 60 "https://housevalue-mhn4.onrender.com/api/health"
-          echo ""
+          HTTP_CODE=$(curl -sS -o /tmp/health.out -w "%{http_code}" --max-time 90 --retry 2 --retry-delay 10 --retry-all-errors "https://housevalue-mhn4.onrender.com/api/health" || echo "000")
+          echo "HTTP $HTTP_CODE: $(cat /tmp/health.out 2>/dev/null || true)"
+          if [ "$HTTP_CODE" != "200" ]; then
+            echo "::warning::Render server is warming up or deploying (HTTP $HTTP_CODE)"
+          fi
