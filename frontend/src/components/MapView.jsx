@@ -361,10 +361,6 @@ export default function MapView({ complexes, selectedId, onSelect, areaUnit = 'p
     const target = (complexes || []).find((c) => `${c.complexId}-${c.areaType}` === selectedId)
     if (!target || target.lat == null || target.lng == null) return
 
-    const signature = withCoords.map((c) => c.pinKey).join(',')
-    const listChanged = prevSignatureRef.current !== '' && prevSignatureRef.current !== signature
-    prevSignatureRef.current = signature
-
     if (engineRef.current === 'kakao' && window.kakao?.maps) {
       const pos = new window.kakao.maps.LatLng(target.lat, target.lng)
       if (map.getLevel() > 5) {
@@ -380,9 +376,6 @@ export default function MapView({ complexes, selectedId, onSelect, areaUnit = 'p
     const map = mapRef.current
     const valid = (complexes || []).filter((c) => c.lat != null && c.lng != null)
     if (!map || valid.length === 0) return
-    const signature = withCoords.map((c) => c.pinKey).join(',')
-    const listChanged = prevSignatureRef.current !== '' && prevSignatureRef.current !== signature
-    prevSignatureRef.current = signature
 
     if (engineRef.current === 'kakao' && window.kakao?.maps) {
       const bounds = new window.kakao.maps.LatLngBounds()
