@@ -748,23 +748,41 @@ public class PublicApiSyncService {
                     Element el = (Element) items.item(i);
                     String vlRatStr = text(el, "vlRat").trim(); // 용적률(%)
                     String bcRatStr = text(el, "bcRat").trim(); // 건폐율(%)
+                    int hhldCnt = parseIntSafe(text(el, "hhldCnt")); // 총 세대수
+                    int totPkngCnt = parseIntSafe(text(el, "totPkngCnt")); // 총 주차대수
+                    boolean changed = false;
+
                     if (!vlRatStr.isBlank()) {
                         BigDecimal far = new BigDecimal(vlRatStr);
                         if (far.compareTo(BigDecimal.ZERO) > 0 && far.compareTo(new BigDecimal("1500")) < 0) {
                             c.setFar(far.setScale(2, java.math.RoundingMode.HALF_UP));
-                            if (!bcRatStr.isBlank()) {
-                                BigDecimal bcr = new BigDecimal(bcRatStr);
-                                if (bcr.compareTo(BigDecimal.ZERO) > 0 && bcr.compareTo(new BigDecimal("100")) <= 0) {
-                                    c.setBcr(bcr.setScale(2, java.math.RoundingMode.HALF_UP));
-                                }
-                            }
-                            complexRepository.save(c);
-                            updated++;
-                            found = true;
-                            break;
+                            changed = true;
                         }
                     }
+                    if (!bcRatStr.isBlank()) {
+                        BigDecimal bcr = new BigDecimal(bcRatStr);
+                        if (bcr.compareTo(BigDecimal.ZERO) > 0 && bcr.compareTo(new BigDecimal("100")) <= 0) {
+                            c.setBcr(bcr.setScale(2, java.math.RoundingMode.HALF_UP));
+                            changed = true;
+                        }
+                    }
+                    if (c.getTotalHouseholds() == null && hhldCnt > 0) {
+                        c.setTotalHouseholds(hhldCnt);
+                        changed = true;
+                    }
+                    if (c.getParkingPerHousehold() == null && totPkngCnt > 0 && c.getTotalHouseholds() != null && c.getTotalHouseholds() > 0) {
+                        c.setParkingPerHousehold(BigDecimal.valueOf((double) totPkngCnt / c.getTotalHouseholds())
+                                .setScale(2, java.math.RoundingMode.HALF_UP));
+                        changed = true;
+                    }
+                    if (changed) {
+                        complexRepository.save(c);
+                        updated++;
+                        found = true;
+                        break;
+                    }
                 }
+                Thread.sleep(120);
                 if (!found) skipped++;
             } catch (Exception e) {
                 log.warn("Building recap FAR sync failed for {}: {}", c.getAptName(), e.getMessage());

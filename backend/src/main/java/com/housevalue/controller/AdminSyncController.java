@@ -107,14 +107,17 @@ public class AdminSyncController {
         return res;
     }
 
-    /** 건축물대장 총괄표제부 API로 용적률·건폐율 보강 */
+    /** 건축물대장 총괄표제부 API로 용적률·건폐율·세대수 보강 */
     @PostMapping("/building")
     public SyncResult syncBuilding(
             @RequestParam String sggCd,
-            @RequestParam(defaultValue = "30") int limit
+            @RequestParam(defaultValue = "30") int limit,
+            @RequestParam(defaultValue = "false") boolean skipScore
     ) {
         SyncResult res = syncService.syncBuildingFarBySgg(sggCd, limit);
-        syncService.recalculateScores();
+        if (!skipScore) {
+            syncService.recalculateScores();
+        }
         return res;
     }
 
@@ -157,7 +160,19 @@ public class AdminSyncController {
                 JOIN apt_complex c ON c.id = s.complex_id
                 WHERE c.total_households IS NOT NULL
                 """);
-        return Map.of("coverage", coverage, "accuracy", corr);
+        java.util.List<Map<String, Object>> byDistrict = jdbcTemplate.queryForList("""
+                SELECT
+                    sgg_cd,
+                    COUNT(*) AS complexes,
+                    ROUND(100.0 * COUNT(*) FILTER (WHERE total_households IS NOT NULL) / NULLIF(COUNT(*), 0), 1) AS households_pct,
+                    ROUND(100.0 * COUNT(*) FILTER (WHERE far IS NOT NULL) / NULLIF(COUNT(*), 0), 1) AS far_pct,
+                    ROUND(100.0 * COUNT(*) FILTER (WHERE academy_count_1km IS NOT NULL) / NULLIF(COUNT(*), 0), 1) AS kakao_infra_pct,
+                    ROUND(100.0 * COUNT(*) FILTER (WHERE ai_catalyst_score IS NOT NULL) / NULLIF(COUNT(*), 0), 1) AS ai_news_pct
+                FROM apt_complex
+                GROUP BY sgg_cd
+                ORDER BY sgg_cd
+                """);
+        return Map.of("coverage", coverage, "accuracy", corr, "byDistrict", byDistrict);
     }
 
     /** 현재 DB 적재 현황 및 배치 상태 조회 */
