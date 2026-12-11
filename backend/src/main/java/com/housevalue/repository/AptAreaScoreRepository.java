@@ -414,30 +414,37 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
                         ELSE 0
                     END)
                 ))::NUMERIC(5,2) AS score_price,
-                -- 2) 입지·초역세권(450m 평탄화) + 환승역 + 황금노선(2·3·7·9·신분당) + AI 뉴스·블로그·카페 호재 + 광역철도 + 업무지구 (0~100)
-                LEAST(100, GREATEST(40,
-                    (CASE
-                        WHEN c.nearest_subway_dist_m IS NULL THEN 24
-                        WHEN c.nearest_subway_dist_m <= 450 THEN 42
-                        ELSE GREATEST(16, 42 - ((c.nearest_subway_dist_m - 450)::NUMERIC / 1000.0) * 26)
-                    END) +
-                    (CASE
-                        WHEN ca.subway_line_cnt >= 3 THEN 13
-                        WHEN ca.subway_line_cnt = 2 THEN 9
-                        WHEN ca.subway_line_cnt = 1 THEN 3
-                        ELSE 0
-                    END) +
-                    COALESCE(ca.golden_line_bonus, 0) +
-                    LEAST(18, GREATEST(0, COALESCE(c.ai_catalyst_score, 8))) +
-                    (CASE
-                        WHEN ca.rail_dist_m IS NOT NULL AND ca.rail_dist_m <= 2000
-                        THEN GREATEST(0, LEAST(8, (2000 - ca.rail_dist_m)::NUMERIC / 1000.0 * 8))
-                        ELSE 0
-                    END) +
+                -- 2) 입지·급지 위상(법정동 평당가) + 핵심업무지구 직주근접 + 역세권/환승/황금노선 + AI호재/GTX (0~100)
+                LEAST(100, GREATEST(35,
+                    -- 2-1) 법정동 실거래 평당가 급지 위상 (수도권 평균 대비, 4~28점)
+                    LEAST(28, GREATEST(4,
+                        ROUND((COALESCE(up.umd_avg_ppsm / NULLIF(mp.metro_avg_ppsm, 0), 1.0) - 0.50) * 28)
+                    )) +
+                    -- 2-2) 핵심 4대 업무지구(강남·여의도·광화문·판교) 직주근접 (0~20점)
                     (CASE
                         WHEN ca.job_dist_m IS NOT NULL
-                        THEN GREATEST(0, 14 - (ca.job_dist_m::NUMERIC / 20000.0) * 14)
-                        ELSE 4
+                        THEN GREATEST(0, 20 - (ca.job_dist_m::NUMERIC / 20000.0) * 20)
+                        ELSE 6
+                    END) +
+                    -- 2-3) 지하철 초역세권(450m 평탄화) + 환승역 + 황금노선 (최대 34점)
+                    (CASE
+                        WHEN c.nearest_subway_dist_m IS NULL THEN 12
+                        WHEN c.nearest_subway_dist_m <= 450 THEN 22
+                        ELSE GREATEST(8, 22 - ((c.nearest_subway_dist_m - 450)::NUMERIC / 1000.0) * 14)
+                    END) +
+                    (CASE
+                        WHEN ca.subway_line_cnt >= 3 THEN 8
+                        WHEN ca.subway_line_cnt = 2 THEN 5
+                        WHEN ca.subway_line_cnt = 1 THEN 2
+                        ELSE 0
+                    END) +
+                    LEAST(4, COALESCE(ca.golden_line_bonus, 0)) +
+                    -- 2-4) AI 실시간 뉴스·블로그·카페 호재(최대 12점) + 광역철도 GTX/신노선(최대 6점)
+                    LEAST(12, GREATEST(0, COALESCE(c.ai_catalyst_score, 8) * 0.65)) +
+                    (CASE
+                        WHEN ca.rail_dist_m IS NOT NULL AND ca.rail_dist_m <= 2000
+                        THEN GREATEST(0, LEAST(6, (2000 - ca.rail_dist_m)::NUMERIC / 1000.0 * 6))
+                        ELSE 0
                     END)
                 ))::NUMERIC(5,2) AS score_location,
                 -- 3) 상품성 + 대단지 + 연식/재건축 + 주차 + 지하주차/계단식/전기차 + 구·동 2단계 시세 위상 + 1군 브랜드 (0~100)

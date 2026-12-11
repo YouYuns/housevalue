@@ -552,6 +552,7 @@ public class PublicApiSyncService {
                 processed++;
 
                 try {
+                    Thread.sleep(180);
                     URI basisUri = UriComponentsBuilder.fromUriString(props.getPublicApi().getEndpoints().getAptBasis())
                             .queryParam("serviceKey", serviceKey)
                             .queryParam("kaptCode", kaptCode)
