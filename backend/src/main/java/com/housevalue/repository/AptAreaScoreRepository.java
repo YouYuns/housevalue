@@ -361,6 +361,7 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
                     FROM poi_place p
                     WHERE p.category = 'SUBWAY'
                       AND c.location IS NOT NULL
+                      AND ST_DWithin(c.location, p.location, 0.010)
                       AND ST_DWithin(c.location::geography, p.location::geography, 800)
                 ) sl ON TRUE
                 LEFT JOIN LATERAL (
@@ -370,6 +371,7 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
                     FROM poi_place p
                     WHERE p.category IN ('MID_SCHOOL', 'HIGH_SCHOOL')
                       AND c.location IS NOT NULL
+                      AND ST_DWithin(c.location, p.location, 0.012)
                       AND ST_DWithin(c.location::geography, p.location::geography, 1000)
                 ) sch ON TRUE
                 LEFT JOIN LATERAL (
@@ -377,6 +379,7 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
                     FROM poi_place p
                     WHERE p.category = 'PARK'
                       AND c.location IS NOT NULL
+                      AND ST_DWithin(c.location, p.location, 0.007)
                       AND ST_DWithin(c.location::geography, p.location::geography, 500)
                 ) pk ON TRUE
             )
