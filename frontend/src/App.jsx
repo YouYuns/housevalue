@@ -273,7 +273,12 @@ export default function App() {
     } catch {}
   }
 
-  const updateField = (key, value) => setForm((prev) => ({ ...prev, [key]: value }))
+  const updateField = (key, value) => {
+    setForm((prev) => ({ ...prev, [key]: value }))
+    if (['regionPrefix', 'areaFilter', 'mode', 'workplaceQuery', 'minHouseholds'].includes(key)) {
+      setSelectedId(null)
+    }
+  }
   const selectPolicy = (code) =>
     setForm((prev) => ({
       ...prev,

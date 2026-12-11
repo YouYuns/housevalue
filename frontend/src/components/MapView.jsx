@@ -102,6 +102,7 @@ export default function MapView({ complexes, selectedId, onSelect, areaUnit = 'p
   const overlaysRef = useRef([])
   const userMarkerRef = useRef(null)
   const hasUserLocationRef = useRef(false)
+  const prevSignatureRef = useRef('')
   const [mapReady, setMapReady] = useState(false)
   const [engine, setEngine] = useState(null)
   const [mapType, setMapType] = useState('ROADMAP') // 'ROADMAP' | 'HYBRID'
@@ -119,7 +120,11 @@ export default function MapView({ complexes, selectedId, onSelect, areaUnit = 'p
           return
         }
         hasUserLocationRef.current = true
-        if (engineRef.current === 'kakao' && window.kakao?.maps) {
+        const signature = withCoords.map((c) => c.pinKey).join(',')
+    const listChanged = prevSignatureRef.current !== '' && prevSignatureRef.current !== signature
+    prevSignatureRef.current = signature
+
+    if (engineRef.current === 'kakao' && window.kakao?.maps) {
           const maps = window.kakao.maps
           const latLng = new maps.LatLng(lat, lng)
           map.setCenter(latLng)
@@ -267,6 +272,10 @@ export default function MapView({ complexes, selectedId, onSelect, areaUnit = 'p
       }
     })
 
+    const signature = withCoords.map((c) => c.pinKey).join(',')
+    const listChanged = prevSignatureRef.current !== '' && prevSignatureRef.current !== signature
+    prevSignatureRef.current = signature
+
     if (engineRef.current === 'kakao' && window.kakao?.maps) {
       const maps = window.kakao.maps
       overlaysRef.current.forEach((ov) => ov.setMap(null))
@@ -304,7 +313,7 @@ export default function MapView({ complexes, selectedId, onSelect, areaUnit = 'p
         bounds.extend(pos)
       })
 
-      if (!selectedId && !hasUserLocationRef.current) {
+      if (listChanged || (!selectedId && !hasUserLocationRef.current)) {
         map.setBounds(bounds, 56, 56, 56, 56)
       }
       return
@@ -339,7 +348,7 @@ export default function MapView({ complexes, selectedId, onSelect, areaUnit = 'p
         bounds.push([c.pinLat, c.pinLng])
       })
 
-      if (bounds.length > 0 && !selectedId && !hasUserLocationRef.current) {
+      if (bounds.length > 0 && (listChanged || (!selectedId && !hasUserLocationRef.current))) {
         map.fitBounds(bounds, { padding: [56, 56], maxZoom: 13 })
       }
     }
@@ -351,6 +360,10 @@ export default function MapView({ complexes, selectedId, onSelect, areaUnit = 'p
     if (!map || !mapReady || !selectedId) return
     const target = (complexes || []).find((c) => `${c.complexId}-${c.areaType}` === selectedId)
     if (!target || target.lat == null || target.lng == null) return
+
+    const signature = withCoords.map((c) => c.pinKey).join(',')
+    const listChanged = prevSignatureRef.current !== '' && prevSignatureRef.current !== signature
+    prevSignatureRef.current = signature
 
     if (engineRef.current === 'kakao' && window.kakao?.maps) {
       const pos = new window.kakao.maps.LatLng(target.lat, target.lng)
@@ -367,6 +380,10 @@ export default function MapView({ complexes, selectedId, onSelect, areaUnit = 'p
     const map = mapRef.current
     const valid = (complexes || []).filter((c) => c.lat != null && c.lng != null)
     if (!map || valid.length === 0) return
+    const signature = withCoords.map((c) => c.pinKey).join(',')
+    const listChanged = prevSignatureRef.current !== '' && prevSignatureRef.current !== signature
+    prevSignatureRef.current = signature
+
     if (engineRef.current === 'kakao' && window.kakao?.maps) {
       const bounds = new window.kakao.maps.LatLngBounds()
       valid.forEach((c) => bounds.extend(new window.kakao.maps.LatLng(c.lat, c.lng)))
