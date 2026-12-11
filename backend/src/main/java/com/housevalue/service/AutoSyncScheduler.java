@@ -264,11 +264,17 @@ public class AutoSyncScheduler {
             var geo = syncService.geocodeMissingComplexes(500);
             totalGeocoded = geo.inserted();
 
-            // 공동주택 기본/상세정보(세대수·주차) + 건축물대장(용적률·건폐율) 보강
-            for (String sgg : TARGET_SGG_CODES) {
+            // 공동주택 기본/상세정보(세대수·주차) + 건축물대장(용적률·건폐율) 균등 보강 (API 버스트 제한 방지)
+            java.util.List<String> rotatedSggs = new java.util.ArrayList<>(TARGET_SGG_CODES);
+            java.util.Collections.shuffle(rotatedSggs);
+            int totalMetaAdded = 0;
+            for (String sgg : rotatedSggs) {
+                if (totalMetaAdded >= 50) break;
                 try {
-                    syncService.syncAptMetaBySgg(sgg, 25);
-                    syncService.syncBuildingFarBySgg(sgg, 20);
+                    var metaRes = syncService.syncAptMetaBySgg(sgg, 6);
+                    totalMetaAdded += metaRes.inserted();
+                    syncService.syncBuildingFarBySgg(sgg, 5);
+                    Thread.sleep(500);
                 } catch (Exception e) {
                     log.warn("[AutoSync] 세대수·주차·용적률 보강 실패 sgg={}: {}", sgg, e.getMessage());
                 }
@@ -277,12 +283,12 @@ public class AutoSyncScheduler {
             // 지하철역 & 초등학교 PostGIS 거리 갱신 + 카카오 상권·학원가 + AI 실시간 뉴스 호재 보강
             syncService.refreshPoiDistances();
             try {
-                kakaoInfraService.syncMissingInfraCounts(120);
+                kakaoInfraService.syncMissingInfraCounts(250);
             } catch (Exception e) {
                 log.warn("[AutoSync] 카카오 상권·학원가 보강 실패: {}", e.getMessage());
             }
             try {
-                newsCatalystScoringService.syncDongNewsCatalysts(25);
+                newsCatalystScoringService.syncDongNewsCatalysts(40);
             } catch (Exception e) {
                 log.warn("[AutoSync] AI 실시간 뉴스 호재 보강 실패: {}", e.getMessage());
             }
