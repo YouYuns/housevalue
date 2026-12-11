@@ -308,13 +308,10 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
                 FROM apt_rent_history r
                 GROUP BY r.complex_id, r.area_type
             ),
-            sgg_price_agg AS (
+            metro_price_agg AS (
                 SELECT
-                    c.sgg_cd,
-                    AVG(ta.recent_avg_price::NUMERIC / NULLIF(ta.area_type, 0)) AS sgg_avg_ppsm
+                    AVG(ta.recent_avg_price::NUMERIC / NULLIF(ta.area_type, 0)) AS metro_avg_ppsm
                 FROM trade_agg ta
-                JOIN apt_complex c ON c.id = ta.complex_id
-                GROUP BY c.sgg_cd
             ),
             umd_price_agg AS (
                 SELECT
@@ -478,13 +475,13 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
                         ELSE 0
                     END) +
                     (CASE WHEN COALESCE(c.ev_charger_count, 0) >= 1 THEN 2 ELSE 0 END) +
-                    LEAST(18, GREATEST(4,
+                    LEAST(22, GREATEST(4,
                         ROUND(
                             (
-                                0.6 * COALESCE((ta.recent_avg_price::NUMERIC / NULLIF(ta.area_type, 0)) / NULLIF(sp.sgg_avg_ppsm, 0), 1.0) +
-                                0.4 * COALESCE((ta.recent_avg_price::NUMERIC / NULLIF(ta.area_type, 0)) / NULLIF(up.umd_avg_ppsm, 0), 1.0)
-                                - 0.70
-                            ) * 35
+                                0.7 * COALESCE((ta.recent_avg_price::NUMERIC / NULLIF(ta.area_type, 0)) / NULLIF(mp.metro_avg_ppsm, 0), 1.0) +
+                                0.3 * COALESCE((ta.recent_avg_price::NUMERIC / NULLIF(ta.area_type, 0)) / NULLIF(up.umd_avg_ppsm, 0), 1.0)
+                                - 0.55
+                            ) * 26
                         )
                     )) +
                     (CASE
@@ -528,7 +525,7 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
                 NOW()
             FROM trade_agg ta
             JOIN apt_complex c ON c.id = ta.complex_id
-            LEFT JOIN sgg_price_agg sp ON sp.sgg_cd = c.sgg_cd
+            CROSS JOIN metro_price_agg mp
             LEFT JOIN umd_price_agg up ON up.sgg_cd = c.sgg_cd AND up.umd_nm = c.umd_nm
             LEFT JOIN sgg_supply_outlook so ON so.sgg_cd = c.sgg_cd
             LEFT JOIN rent_agg ra ON ra.complex_id = ta.complex_id AND ra.area_type = ta.area_type

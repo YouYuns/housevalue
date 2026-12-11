@@ -63,7 +63,7 @@ public class RecommendationService {
         List<TimelineMilestone> milestones = budgetService.buildMilestones(req);
 
         long ceiling = Math.max(15000L, budget.getEffectiveCurrentPriceCeilingManwon());
-        long minPrice = Math.round(ceiling * 0.55);
+        long minPrice = Math.round(ceiling * 0.68);
         long maxPrice = Math.round(ceiling * 1.05);
 
         // 기본 추천: 10평대(25㎡~) ~ 30평대(94㎡) 아파트
