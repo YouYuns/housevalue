@@ -28,14 +28,9 @@ import {
 } from './utils/format'
 
 export default function App() {
-  const [form, setForm] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY)
-      return saved ? { ...DEFAULT_FORM, ...JSON.parse(saved) } : DEFAULT_FORM
-    } catch {
-      return DEFAULT_FORM
-    }
-  })
+  // 비로그인 신규 접속 시 항상 기본값(현재 기준)으로 시작, 로그인 시에만 DB 프로필 복원
+  const [form, setForm] = useState(DEFAULT_FORM)
+  const [hasCustomized, setHasCustomized] = useState(false)
 
   const [chatInput, setChatInput] = useState('')
   const [lastUserQuery, setLastUserQuery] = useState('')
@@ -49,14 +44,7 @@ export default function App() {
   const [areaUnit, setAreaUnit] = useState('pyeong') // 'pyeong' | 'sqm'
   const [bookmarks, setBookmarks] = useState([])
   const [mobileTab, setMobileTab] = useState('MAP')
-  const [result, setResult] = useState(() => {
-    try {
-      const cached = localStorage.getItem('zippin_last_result_v1')
-      return cached ? JSON.parse(cached) : null
-    } catch {
-      return null
-    }
-  })
+  const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(false)
   const [slowNotice, setSlowNotice] = useState(false)
   const [selectedId, setSelectedId] = useState(null)
@@ -136,11 +124,15 @@ export default function App() {
     }
   }, [])
 
+  // 비로그인 상태에서는 이전 브라우저 저장값으로 덮어쓰지 않고 항상 초기화 유지
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(form))
-    } catch {}
-  }, [form])
+    if (!auth.user) {
+      try {
+        localStorage.removeItem(STORAGE_KEY)
+        localStorage.removeItem('zippin_last_result_v1')
+      } catch {}
+    }
+  }, [auth.user])
 
   const runSimulation = useCallback(async (payload, retryCount = 0) => {
     if (abortRef.current) abortRef.current.abort()
@@ -290,18 +282,22 @@ export default function App() {
   }
 
   const updateField = (key, value) => {
+    setHasCustomized(true)
     setForm((prev) => ({ ...prev, [key]: value }))
     if (['regionPrefix', 'areaFilter', 'mode', 'workplaceQuery', 'minHouseholds'].includes(key)) {
       setSelectedId(null)
     }
   }
-  const selectPolicy = (code) =>
+  const selectPolicy = (code) => {
+    setHasCustomized(true)
     setForm((prev) => ({
       ...prev,
       loanPolicyCode: code,
       policyLoanEligible: code !== 'STANDARD_MORTGAGE',
     }))
+  }
   const resetProfile = () => {
+    setHasCustomized(false)
     setForm(DEFAULT_FORM)
     setSelectedId(null)
     setLastUserQuery('')
@@ -416,14 +412,21 @@ export default function App() {
             {budget && (
               <div className="flex items-center justify-between lg:justify-start gap-3 bg-blue-50/90 border border-blue-100 rounded-xl px-3.5 py-2 shrink-0">
                 <div>
-                  <div className="text-[10px] font-bold text-blue-600">
-                    {form.yearsLater === 0 ? '현재 기준' : `${form.yearsLater}년 뒤`} 최대 매수 예산
+                  <div className="text-[10px] font-bold text-blue-600 flex items-center gap-1.5">
+                    <span>
+                      {form.yearsLater === 0 ? '현재 기준' : `${form.yearsLater}년 뒤`} 최대 매수 가능 집값
+                    </span>
+                    {!auth.user && !hasCustomized && (
+                      <span className="px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 text-[9px] font-extrabold">
+                        예시 조건
+                      </span>
+                    )}
                   </div>
                   <div className="text-base sm:text-lg font-black text-slate-900 leading-tight">
                     {formatMoney(budget.maxPurchaseBudgetManwon)}
                   </div>
                   <div className="text-[10px] text-slate-500 font-medium">
-                    대출 {formatMoney(budget.maxLoanManwon)} · {budget.appliedLoanRule}
+                    현금 {formatMoney(form.cashManwon)} + 대출 {formatMoney(budget.maxLoanManwon)} · {budget.appliedLoanRule}
                   </div>
                 </div>
                 <div className="h-9 w-px bg-blue-200/80" />
