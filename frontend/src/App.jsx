@@ -126,7 +126,7 @@ export default function App() {
     } catch {}
   }, [form])
 
-  const runSimulation = useCallback(async (payload) => {
+  const runSimulation = useCallback(async (payload, retryCount = 0) => {
     if (abortRef.current) abortRef.current.abort()
     const controller = new AbortController()
     abortRef.current = controller
@@ -136,7 +136,7 @@ export default function App() {
     setSlowNotice(false)
 
     const slowTimer = setTimeout(() => setSlowNotice(true), 4000)
-    const timeoutTimer = setTimeout(() => controller.abort(), 45000)
+    const timeoutTimer = setTimeout(() => controller.abort(), 65000)
 
     try {
       const data = await api.simulate(payload, controller.signal)
@@ -145,13 +145,13 @@ export default function App() {
         localStorage.setItem('zippin_last_result_v1', JSON.stringify(data))
       } catch {}
     } catch (e) {
-      if (e.name === 'AbortError') {
-        if (abortRef.current === controller) {
-          setError('무료 서버가 깨어나는 데 시간이 오래 걸리고 있어요. [다시 불러오기]를 눌러주세요.')
-        }
-      } else {
-        setError('서버에 연결하지 못했습니다. 무료 서버가 깨어나는 중일 수 있어요.')
+      if (abortRef.current !== controller) return
+      if (retryCount < 1) {
+        clearTimeout(slowTimer)
+        clearTimeout(timeoutTimer)
+        return runSimulation(payload, retryCount + 1)
       }
+      setError('데이터 연결이 일시적으로 지연되고 있어요. [다시 불러오기]를 눌러주세요.')
     } finally {
       clearTimeout(slowTimer)
       clearTimeout(timeoutTimer)
@@ -583,13 +583,13 @@ export default function App() {
                 <div className="text-sm font-bold text-slate-800">맞춤 아파트를 찾고 있어요...</div>
                 {slowNotice && (
                   <p className="text-xs text-slate-500 max-w-xs">
-                    무료 서버가 잠에서 깨어나는 중입니다 (최초 1회 약 20~40초 소요).
+                    실시간 시세와 입지 점수를 계산하고 있습니다. 잠시만 기다려 주세요.
                   </p>
                 )}
               </div>
             )}
 
-            {error && (
+            {error && complexes.length === 0 && (
               <div className="absolute inset-0 z-30 bg-white/95 backdrop-blur-sm flex items-center justify-center p-6 text-center rounded-2xl">
                 <div className="max-w-xs space-y-3">
                   <div className="text-slate-900 font-bold text-sm">{error}</div>

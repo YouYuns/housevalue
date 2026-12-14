@@ -1,9 +1,9 @@
-name: Keep Render Backend Awake (Every 10 min)
+name: Keep Render Backend Awake (Every 5 min)
 
 on:
   schedule:
-    # 10분마다 /api/health 핑을 보내 Render 무료 서버 15분 슬립 방지 (Public repo 무료)
-    - cron: '*/10 * * * *'
+    # 5분마다 /api/health 핑을 보내 Render 무료 서버 15분 슬립 방지 (GitHub Actions 크론 지연 대비)
+    - cron: '*/5 * * * *'
   workflow_dispatch:
 
 jobs:
