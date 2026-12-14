@@ -99,6 +99,25 @@ export default function ComplexCard({
 
       {/* 핵심 스펙 배지 */}
       <div className="flex flex-wrap gap-1.5 text-[11px] mb-2.5">
+        {c.avmPredictedPriceManwon != null && c.avmPredictedPriceManwon > 0 && (
+          <span
+            title="LightGBM 5-Fold 머신러닝 AVM 모델이 입지·연식·세대수·학군·호재를 학습해 산출한 AI 적정 시세"
+            className={`px-2 py-0.5 rounded-full font-bold ${
+              (c.avmUndervaluedPct ?? 0) >= 3
+                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/80'
+                : (c.avmUndervaluedPct ?? 0) <= -5
+                ? 'bg-amber-50 text-amber-700 border border-amber-200/80'
+                : 'bg-sky-50 text-sky-700 border border-sky-200/80'
+            }`}
+          >
+            🤖 AI 적정가 {formatMoney(c.avmPredictedPriceManwon)}
+            {c.avmUndervaluedPct != null && c.avmUndervaluedPct >= 3
+              ? ` (${c.avmUndervaluedPct.toFixed(1)}% 저평가)`
+              : c.avmUndervaluedPct != null && c.avmUndervaluedPct <= -5
+              ? ` (+${Math.abs(c.avmUndervaluedPct).toFixed(1)}% 상단)`
+              : ' (적정)'}
+          </span>
+        )}
         {c.dropRateFromPeak != null && c.dropRateFromPeak > 0 && (
           <span className="px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 font-semibold">
             최고가보다 {c.dropRateFromPeak}% 저렴

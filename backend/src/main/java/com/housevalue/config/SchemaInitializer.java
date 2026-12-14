@@ -40,6 +40,8 @@ public class SchemaInitializer {
         execQuietly("ALTER TABLE apt_complex ADD COLUMN IF NOT EXISTS underground_parking_ratio NUMERIC(5,2)");
         execQuietly("ALTER TABLE apt_complex ADD COLUMN IF NOT EXISTS ev_charger_count INT");
         execQuietly("ALTER TABLE poi_place ADD COLUMN IF NOT EXISTS quality_score NUMERIC(5,2)");
+        execQuietly("ALTER TABLE apt_area_score ADD COLUMN IF NOT EXISTS avm_predicted_price BIGINT");
+        execQuietly("ALTER TABLE apt_area_score ADD COLUMN IF NOT EXISTS avm_undervalued_pct NUMERIC(6,2)");
 
         execQuietly("""
                 CREATE TABLE IF NOT EXISTS site_visit_stats (

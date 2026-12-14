@@ -75,6 +75,8 @@ public class SimulateResponse {
         private Double scoreDefense;
         private Double scoreInfra;
         private Double totalScore;
+        private Long avmPredictedPriceManwon;
+        private Double avmUndervaluedPct;
         private Long estimatedMonthlyPaymentManwon;
         private String aiBriefing;
         private String aiCatalystSummary;

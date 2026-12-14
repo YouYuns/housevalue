@@ -269,6 +269,8 @@ public class RecommendationService {
                     .scoreDefense(toDouble(row.getScoreDefense()))
                     .scoreInfra(toDouble(row.getScoreInfra()))
                     .totalScore(toDouble(row.getTotalScore()))
+                    .avmPredictedPriceManwon(row.getAvmPredictedPrice())
+                    .avmUndervaluedPct(toDouble(row.getAvmUndervaluedPct()))
                     .estimatedMonthlyPaymentManwon(monthlyPay)
                     .aiBriefing(briefing)
                     .aiCatalystSummary(row.getAiCatalystSummary())

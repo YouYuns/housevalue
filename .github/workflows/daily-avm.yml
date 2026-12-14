@@ -1,0 +1,27 @@
+name: Daily LightGBM AVM Valuation Training (04:00 KST)
+
+on:
+  schedule:
+    # 매일 새벽 4시 KST (UTC 19:00) — 새벽 3시 실거래가 배치 직후 AI 적정가(AVM) 재학습 (0원)
+    - cron: '0 19 * * *'
+  workflow_dispatch:
+
+jobs:
+  train-avm:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install LightGBM dependencies
+        run: pip install -r ml/requirements.txt
+
+      - name: Train 5-Fold LightGBM AVM & update Supabase
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python ml/train_avm.py
