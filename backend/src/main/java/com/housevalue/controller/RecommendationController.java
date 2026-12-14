@@ -2,12 +2,14 @@ package com.housevalue.controller;
 
 import com.housevalue.dto.SimulateRequest;
 import com.housevalue.dto.SimulateResponse;
+import com.housevalue.service.ActivityLogService;
 import com.housevalue.service.AiBriefingService;
 import com.housevalue.service.BudgetSimulatorService;
 import com.housevalue.service.ChatParseService;
 import com.housevalue.service.KakaoInfraService;
 import com.housevalue.service.RecommendationService;
 import com.housevalue.service.VWorldPriceService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -27,6 +29,7 @@ public class RecommendationController {
     private final VWorldPriceService vWorldPriceService;
     private final KakaoInfraService kakaoInfraService;
     private final AiBriefingService aiBriefingService;
+    private final ActivityLogService activityLogService;
     private final JdbcTemplate jdbcTemplate;
 
     @GetMapping("/health")
@@ -40,8 +43,19 @@ public class RecommendationController {
     }
 
     @PostMapping("/simulate")
-    public SimulateResponse simulate(@Valid @RequestBody SimulateRequest request) {
-        return recommendationService.simulate(request);
+    public SimulateResponse simulate(@Valid @RequestBody SimulateRequest request, HttpServletRequest httpReq) {
+        SimulateResponse res = recommendationService.simulate(request);
+        String region = (request.getRegionPrefix() == null || request.getRegionPrefix().isBlank()) ? "수도권전체" : request.getRegionPrefix();
+        String summary = String.format("현금 %d만 · 연봉 %d만 · %s · %s · %s · %s%s",
+                request.getCashManwon(),
+                request.getAnnualIncomeManwon(),
+                request.getLoanPolicyCode(),
+                region,
+                request.getAreaFilter(),
+                request.getMode(),
+                (request.getWorkplaceQuery() != null && !request.getWorkplaceQuery().isBlank()) ? " · 직장:" + request.getWorkplaceQuery() : "");
+        activityLogService.record(httpReq, "SIMULATE", summary, null, res.topComplexes() != null ? res.topComplexes().size() : 0);
+        return res;
     }
 
     public record ChatSimulateRequest(String message, SimulateRequest currentForm) {}
@@ -54,9 +68,16 @@ public class RecommendationController {
     ) {}
 
     @PostMapping("/chat-simulate")
-    public ChatSimulateResponse chatSimulate(@RequestBody ChatSimulateRequest req) {
+    public ChatSimulateResponse chatSimulate(@RequestBody ChatSimulateRequest req, HttpServletRequest httpReq) {
         ChatParseService.ParseResult parsed = chatParseService.parseAndMerge(req.message(), req.currentForm());
         SimulateResponse simulation = recommendationService.simulate(parsed.updatedRequest());
+        activityLogService.record(
+                httpReq,
+                "CHAT_SEARCH",
+                parsed.assistantReply(),
+                req.message(),
+                simulation.topComplexes() != null ? simulation.topComplexes().size() : 0
+        );
         return new ChatSimulateResponse(
                 parsed.updatedRequest(),
                 parsed.assistantReply(),

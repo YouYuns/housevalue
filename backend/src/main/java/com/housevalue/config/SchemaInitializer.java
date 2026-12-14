@@ -64,6 +64,21 @@ public class SchemaInitializer {
                     )
                     """);
 
+            jdbcTemplate.execute("""
+                    CREATE TABLE IF NOT EXISTS site_activity_log (
+                        id BIGSERIAL PRIMARY KEY,
+                        event_type VARCHAR(20) NOT NULL,
+                        client_ip VARCHAR(64),
+                        device_type VARCHAR(20),
+                        summary TEXT,
+                        query_text TEXT,
+                        result_count INT,
+                        referer TEXT,
+                        created_at TIMESTAMPTZ DEFAULT NOW()
+                    )
+                    """);
+            jdbcTemplate.execute("CREATE INDEX IF NOT EXISTS idx_activity_log_created_at ON site_activity_log (created_at DESC)");
+
             // 2026~2028 수도권 40개 시군구 입주 예정 물량 기반 공급 절벽(+)/과잉(-) 방어력 보정 초기 시드
             // (향후 한국부동산원 입주예정물량 API 연동 시 ON CONFLICT DO UPDATE로 갱신 가능)
             jdbcTemplate.execute("""
