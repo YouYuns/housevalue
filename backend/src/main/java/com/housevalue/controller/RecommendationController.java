@@ -54,7 +54,7 @@ public class RecommendationController {
                 request.getAreaFilter(),
                 request.getMode(),
                 (request.getWorkplaceQuery() != null && !request.getWorkplaceQuery().isBlank()) ? " · 직장:" + request.getWorkplaceQuery() : "");
-        activityLogService.record(httpReq, "SIMULATE", summary, null, res.topComplexes() != null ? res.topComplexes().size() : 0);
+        activityLogService.record(httpReq, "SIMULATE", summary, null, res.getTopComplexes() != null ? res.getTopComplexes().size() : 0);
         return res;
     }
 
@@ -76,7 +76,7 @@ public class RecommendationController {
                 "CHAT_SEARCH",
                 parsed.assistantReply(),
                 req.message(),
-                simulation.topComplexes() != null ? simulation.topComplexes().size() : 0
+                simulation.getTopComplexes() != null ? simulation.getTopComplexes().size() : 0
         );
         return new ChatSimulateResponse(
                 parsed.updatedRequest(),
