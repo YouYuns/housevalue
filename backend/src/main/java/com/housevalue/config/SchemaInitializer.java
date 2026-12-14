@@ -19,21 +19,51 @@ public class SchemaInitializer {
 
     private final JdbcTemplate jdbcTemplate;
 
+    private void execQuietly(String sql) {
+        try {
+            jdbcTemplate.execute(sql);
+        } catch (Exception e) {
+            log.warn("[SchemaInitializer] DDL 스킵: {}", e.getMessage());
+        }
+    }
+
     @PostConstruct
     public void ensureV3Schema() {
-        try {
-            jdbcTemplate.execute("ALTER TABLE apt_complex ADD COLUMN IF NOT EXISTS mart_count_1km INT");
-            jdbcTemplate.execute("ALTER TABLE apt_complex ADD COLUMN IF NOT EXISTS hospital_count_1km INT");
-            jdbcTemplate.execute("ALTER TABLE apt_complex ADD COLUMN IF NOT EXISTS academy_count_1km INT");
-            jdbcTemplate.execute("ALTER TABLE apt_complex ADD COLUMN IF NOT EXISTS ai_catalyst_score NUMERIC(5,2)");
-            jdbcTemplate.execute("ALTER TABLE apt_complex ADD COLUMN IF NOT EXISTS ai_catalyst_tags TEXT");
-            jdbcTemplate.execute("ALTER TABLE apt_complex ADD COLUMN IF NOT EXISTS ai_catalyst_summary TEXT");
-            jdbcTemplate.execute("ALTER TABLE apt_complex ADD COLUMN IF NOT EXISTS ai_catalyst_updated_at TIMESTAMP");
-            jdbcTemplate.execute("ALTER TABLE apt_complex ADD COLUMN IF NOT EXISTS hall_type VARCHAR(30)");
-            jdbcTemplate.execute("ALTER TABLE apt_complex ADD COLUMN IF NOT EXISTS underground_parking_ratio NUMERIC(5,2)");
-            jdbcTemplate.execute("ALTER TABLE apt_complex ADD COLUMN IF NOT EXISTS ev_charger_count INT");
-            jdbcTemplate.execute("ALTER TABLE poi_place ADD COLUMN IF NOT EXISTS quality_score NUMERIC(5,2)");
+        execQuietly("ALTER TABLE apt_complex ADD COLUMN IF NOT EXISTS mart_count_1km INT");
+        execQuietly("ALTER TABLE apt_complex ADD COLUMN IF NOT EXISTS hospital_count_1km INT");
+        execQuietly("ALTER TABLE apt_complex ADD COLUMN IF NOT EXISTS academy_count_1km INT");
+        execQuietly("ALTER TABLE apt_complex ADD COLUMN IF NOT EXISTS ai_catalyst_score NUMERIC(5,2)");
+        execQuietly("ALTER TABLE apt_complex ADD COLUMN IF NOT EXISTS ai_catalyst_tags TEXT");
+        execQuietly("ALTER TABLE apt_complex ADD COLUMN IF NOT EXISTS ai_catalyst_summary TEXT");
+        execQuietly("ALTER TABLE apt_complex ADD COLUMN IF NOT EXISTS ai_catalyst_updated_at TIMESTAMP");
+        execQuietly("ALTER TABLE apt_complex ADD COLUMN IF NOT EXISTS hall_type VARCHAR(30)");
+        execQuietly("ALTER TABLE apt_complex ADD COLUMN IF NOT EXISTS underground_parking_ratio NUMERIC(5,2)");
+        execQuietly("ALTER TABLE apt_complex ADD COLUMN IF NOT EXISTS ev_charger_count INT");
+        execQuietly("ALTER TABLE poi_place ADD COLUMN IF NOT EXISTS quality_score NUMERIC(5,2)");
 
+        execQuietly("""
+                CREATE TABLE IF NOT EXISTS site_visit_stats (
+                    visit_date DATE PRIMARY KEY,
+                    visit_count BIGINT NOT NULL DEFAULT 0
+                )
+                """);
+
+        execQuietly("""
+                CREATE TABLE IF NOT EXISTS site_activity_log (
+                    id BIGSERIAL PRIMARY KEY,
+                    event_type VARCHAR(20) NOT NULL,
+                    client_ip VARCHAR(64),
+                    device_type VARCHAR(20),
+                    summary TEXT,
+                    query_text TEXT,
+                    result_count INT,
+                    referer TEXT,
+                    created_at TIMESTAMPTZ DEFAULT NOW()
+                )
+                """);
+        execQuietly("CREATE INDEX IF NOT EXISTS idx_activity_log_created_at ON site_activity_log (created_at DESC)");
+
+        try {
             jdbcTemplate.execute("""
                     CREATE TABLE IF NOT EXISTS sgg_supply_outlook (
                         sgg_cd VARCHAR(5) PRIMARY KEY,
