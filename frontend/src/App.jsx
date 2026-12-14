@@ -62,6 +62,22 @@ export default function App() {
   const [selectedId, setSelectedId] = useState(null)
   const [error, setError] = useState(null)
   const [syncStatus, setSyncStatus] = useState(null)
+  const [visitStats, setVisitStats] = useState(null)
+
+  // 오늘/누적 방문자 수 기록 (브라우저 세션·일별 1회 중복 방지)
+  useEffect(() => {
+    const todayKey = `zippin_visit_${new Date().toISOString().slice(0, 10)}`
+    const alreadyCounted = sessionStorage.getItem(todayKey)
+    const req = alreadyCounted ? api.getVisitStats() : api.recordVisit()
+    req
+      .then((d) => {
+        if (d && typeof d.todayCount === 'number') {
+          setVisitStats(d)
+          if (!alreadyCounted) sessionStorage.setItem(todayKey, '1')
+        }
+      })
+      .catch(() => {})
+  }, [])
 
   const [publicPriceMap, setPublicPriceMap] = useState({})
   const [tradeHistoryMap, setTradeHistoryMap] = useState({})
@@ -310,6 +326,7 @@ export default function App() {
           setDrawerOpen(true)
         }}
         bookmarkCount={bookmarks.length}
+        visitStats={visitStats}
       />
 
       <LeftDrawer

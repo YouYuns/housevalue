@@ -1,5 +1,5 @@
 import React from 'react'
-import { LogOut, CheckCircle2, Menu } from 'lucide-react'
+import { LogOut, CheckCircle2, Menu, Users } from 'lucide-react'
 
 export default function Header({
   user,
@@ -9,6 +9,7 @@ export default function Header({
   onLogout,
   onOpenDrawer,
   bookmarkCount = 0,
+  visitStats = null,
 }) {
   return (
     <header className="bg-white border-b border-slate-200/80 sticky top-0 z-30">
@@ -39,6 +40,21 @@ export default function Header({
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {visitStats && (
+            <div
+              title={`오늘 방문자 ${visitStats.todayCount.toLocaleString()}명 · 누적 방문자 ${visitStats.totalCount.toLocaleString()}명`}
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] font-semibold text-slate-600"
+            >
+              <Users className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+              <span>
+                오늘 <b className="text-slate-900">{visitStats.todayCount.toLocaleString()}</b>
+              </span>
+              <span className="text-slate-300">·</span>
+              <span className="hidden xs:inline sm:inline">
+                누적 <b className="text-slate-900">{visitStats.totalCount.toLocaleString()}</b>
+              </span>
+            </div>
+          )}
           {user ? (
             <div className="flex items-center gap-1.5 pl-1.5 pr-1.5 py-1 rounded-xl bg-slate-50 border border-slate-200">
               {user.profileImageUrl ? (

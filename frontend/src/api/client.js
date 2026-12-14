@@ -105,4 +105,12 @@ export const api = {
       headers: { Authorization: `Bearer ${token}` },
     })
   },
+
+  recordVisit() {
+    return requestJson('/api/stats/visit', { method: 'POST' })
+  },
+
+  getVisitStats() {
+    return requestJson('/api/stats/visit')
+  },
 }

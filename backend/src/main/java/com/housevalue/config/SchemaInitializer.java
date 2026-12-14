@@ -57,6 +57,13 @@ public class SchemaInitializer {
                     )
                     """);
 
+            jdbcTemplate.execute("""
+                    CREATE TABLE IF NOT EXISTS site_visit_stats (
+                        visit_date DATE PRIMARY KEY,
+                        visit_count BIGINT NOT NULL DEFAULT 0
+                    )
+                    """);
+
             // 2026~2028 수도권 40개 시군구 입주 예정 물량 기반 공급 절벽(+)/과잉(-) 방어력 보정 초기 시드
             // (향후 한국부동산원 입주예정물량 API 연동 시 ON CONFLICT DO UPDATE로 갱신 가능)
             jdbcTemplate.execute("""
