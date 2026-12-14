@@ -121,10 +121,13 @@ public class ChatParseService {
         } else if (msg.contains("출퇴근") || msg.contains("출근") || msg.contains("직장") || msg.contains("초역세권")) {
             req.setMode("COMMUTE");
             changes.add("모드: 출퇴근·역세권 우선");
-        } else if (msg.contains("투자") || msg.contains("가치") || msg.contains("갈아타") || msg.contains("오를")
+        } else if (msg.contains("갈아타") || msg.contains("징검다리") || msg.contains("환금성") || msg.contains("잘 팔리")) {
+            req.setMode("STEP_UP");
+            changes.add("모드: 갈아타기·환금성 우선");
+        } else if (msg.contains("투자") || msg.contains("가치") || msg.contains("오를")
                 || msg.contains("상승") || msg.contains("재건축") || msg.contains("저평가")) {
             req.setMode("INVESTMENT");
-            changes.add("모드: 가치·미래상승 우선");
+            changes.add("모드: 미래가치·재건축 우선");
         } else if (msg.contains("실거주") || msg.contains("살기 좋은")) {
             req.setMode("RESIDENCE");
             changes.add("모드: 실거주 균형");
@@ -198,7 +201,7 @@ public class ChatParseService {
                     "- 'N년 뒤/후'를 명시하지 않으면 yearsLater는 반드시 0(현재 기준).\n" +
                     "- regionPrefix: 서울='11', 경기='41', 인천='28', 수도권 전체=''.\n" +
                     "- areaFilter: 10평대='39', 20평(49㎡)='49', 24~25평(59㎡)='59', 20평대 전체='20s', 30평대(74~84㎡)='84', 40평대+='101+', 전체='ALL'.\n" +
-                    "- mode: 실거주 균형='RESIDENCE', 투자/가치/미래상승/재건축='INVESTMENT', 아이/육아/자녀/학군/초품아='FAMILY_EDU', 출퇴근/역세권 최우선='COMMUTE'.\n" +
+                    "- mode: 쾌적한 실거주='RESIDENCE', 갈아타기/징검다리/환금성='STEP_UP', 투자/가치/미래상승/재건축='INVESTMENT', 아이/육아/자녀/학군/초품아='FAMILY_EDU', 출퇴근/역세권 최우선='COMMUTE'.\n" +
                     "- elemOnly: 초품아를 명시적으로 원하면 true, 아니면 현재값 유지.\n" +
                     "- minHouseholds: 대단지를 원하면 500 또는 1000, 아니면 현재값 유지.\n" +
                     "- workplaceQuery: 사용자가 직장/회사/출근 위치(예: 마곡, 강남, 여의도, 가산, 판교, 성수, 광화문, 잠실, 상암 등)를 언급하면 해당 지역명 반환, 미언급시 현재값 유지.\n" +
@@ -235,7 +238,7 @@ public class ChatParseService {
             }
             if (parsed.get("mode") instanceof String s) {
                 String m = s.toUpperCase();
-                if ("INVESTMENT".equals(m) || "RESIDENCE".equals(m) || "FAMILY_EDU".equals(m) || "COMMUTE".equals(m)) {
+                if ("INVESTMENT".equals(m) || "RESIDENCE".equals(m) || "STEP_UP".equals(m) || "FAMILY_EDU".equals(m) || "COMMUTE".equals(m)) {
                     next.setMode(m);
                 }
             }

@@ -101,25 +101,30 @@ public class RecommendationService {
                 ? req.getRegionPrefix().trim() + "%"
                 : "%";
 
-        // 4대 맞춤 니즈 모드별 가중치:
-        // 1) RESIDENCE  (실거주 균형):      입지38 · 상품27 · 학군18 · 저평가10 · 방어7
-        // 2) INVESTMENT (가치·상승 최우선): 저평가32 · 입지25 · 상품23 · 방어15 · 학군5
-        // 3) FAMILY_EDU (아이·육아·학군):   학군36 · 상품26 · 입지22 · 방어9  · 저평가7
-        // 4) COMMUTE    (출퇴근·역세권):    입지48 · 상품22 · 학군12 · 저평가10 · 방어8
+        // 5대 맞춤 목적별 가중치 (+ SQL 목적별 전용 가점/감점):
+        // 1) RESIDENCE  (쾌적한 실거주):      상품32 · 입지30 · 학군20 · 저평가10 · 방어8
+        // 2) STEP_UP    (갈아타기·환금성):    방어28 · 입지30 · 상품22 · 저평가12 · 학군8
+        // 3) FAMILY_EDU (아이·학군 우선):     학군38 · 상품24 · 입지20 · 방어10 · 저평가8
+        // 4) COMMUTE    (출퇴근·역세권):      입지50 · 상품20 · 학군12 · 저평가10 · 방어8
+        // 5) INVESTMENT (미래가치·재건축):    저평가30 · 입지28 · 상품22 · 방어15 · 학군5
         String mode = req.getMode() != null ? req.getMode().toUpperCase() : "RESIDENCE";
         double wPrice, wLocation, wProduct, wDefense, wInfra;
         switch (mode) {
+            case "STEP_UP" -> {
+                wPrice = 0.12; wLocation = 0.30; wProduct = 0.22; wDefense = 0.28; wInfra = 0.08;
+            }
             case "INVESTMENT" -> {
-                wPrice = 0.32; wLocation = 0.25; wProduct = 0.23; wDefense = 0.15; wInfra = 0.05;
+                wPrice = 0.30; wLocation = 0.28; wProduct = 0.22; wDefense = 0.15; wInfra = 0.05;
             }
             case "FAMILY_EDU" -> {
-                wPrice = 0.07; wLocation = 0.22; wProduct = 0.26; wDefense = 0.09; wInfra = 0.36;
+                wPrice = 0.08; wLocation = 0.20; wProduct = 0.24; wDefense = 0.10; wInfra = 0.38;
             }
             case "COMMUTE" -> {
-                wPrice = 0.10; wLocation = 0.48; wProduct = 0.22; wDefense = 0.08; wInfra = 0.12;
+                wPrice = 0.10; wLocation = 0.50; wProduct = 0.20; wDefense = 0.08; wInfra = 0.12;
             }
             default -> {
-                wPrice = 0.10; wLocation = 0.38; wProduct = 0.27; wDefense = 0.07; wInfra = 0.18;
+                mode = "RESIDENCE";
+                wPrice = 0.10; wLocation = 0.30; wProduct = 0.32; wDefense = 0.08; wInfra = 0.20;
             }
         }
 
@@ -135,7 +140,7 @@ public class RecommendationService {
         double[] workCoord = resolveWorkplaceCoords(req);
         double workLat = workCoord != null ? workCoord[0] : 0.0;
         double workLng = workCoord != null ? workCoord[1] : 0.0;
-        double workWeight = "COMMUTE".equals(mode) ? 1.4 : 1.0;
+        double workWeight = "COMMUTE".equals(mode) ? 1.5 : 1.0;
 
         List<RankedComplexRow> dbRows = scoreRepository.findRankedTopComplexes(
                 minPrice, maxPrice, areaMin, areaMax, sggPrefix,
@@ -144,7 +149,7 @@ public class RecommendationService {
                 req.getMinParking(),
                 minBuildYear,
                 req.isElemOnly(),
-                wPrice, wLocation, wProduct, wDefense, wInfra,
+                wPrice, wLocation, wProduct, wDefense, wInfra, mode,
                 workLat, workLng, workWeight, 10
         );
 
@@ -153,7 +158,7 @@ public class RecommendationService {
             dbRows = scoreRepository.findRankedTopComplexes(
                     0L, maxPrice, areaMin, areaMax, sggPrefix,
                     0, 0, 0.0, 0, false,
-                    wPrice, wLocation, wProduct, wDefense, wInfra,
+                    wPrice, wLocation, wProduct, wDefense, wInfra, mode,
                     workLat, workLng, workWeight, 10
             );
         }
@@ -161,7 +166,7 @@ public class RecommendationService {
             dbRows = scoreRepository.findRankedTopComplexes(
                     0L, maxPrice, 20, 9999, sggPrefix,
                     0, 0, 0.0, 0, false,
-                    wPrice, wLocation, wProduct, wDefense, wInfra,
+                    wPrice, wLocation, wProduct, wDefense, wInfra, mode,
                     workLat, workLng, workWeight, 10
             );
         }
@@ -169,7 +174,7 @@ public class RecommendationService {
             dbRows = scoreRepository.findRankedTopComplexes(
                     0L, maxPrice, 20, 9999, "%",
                     0, 0, 0.0, 0, false,
-                    wPrice, wLocation, wProduct, wDefense, wInfra,
+                    wPrice, wLocation, wProduct, wDefense, wInfra, mode,
                     workLat, workLng, workWeight, 10
             );
         }

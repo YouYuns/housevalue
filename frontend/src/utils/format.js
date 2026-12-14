@@ -63,10 +63,11 @@ export const WORKPLACE_OPTIONS = [
 ]
 
 export const MODE_OPTIONS = [
-  { value: 'RESIDENCE', label: '실거주 균형', desc: '입지 38% · 상품·위상 27% · 학군 18%' },
-  { value: 'FAMILY_EDU', label: '아이·학군 우선', desc: '학군·초품아 36% · 상품 26% · 입지 22%' },
-  { value: 'COMMUTE', label: '출퇴근·역세권', desc: '입지·환승역 48% · 상품 22% · 학군 12%' },
-  { value: 'INVESTMENT', label: '가치·미래상승', desc: '저평가 32% · 입지·호재 25% · 재건축 23%' },
+  { value: 'RESIDENCE', label: '쾌적한 실거주', desc: '신축·주차·지하주차장·계단식 우대 (노후 구축 감점)' },
+  { value: 'STEP_UP', label: '갈아타기·환금성', desc: '거래량·1,000세대+ 대단지·전세가율·상급지 국평 우대' },
+  { value: 'FAMILY_EDU', label: '아이·학군', desc: '초품아·학원가 밀집·명문학군·안전한 대단지 우대' },
+  { value: 'COMMUTE', label: '출퇴근·역세권', desc: '내 직장 최단거리·초역세권·환승·황금노선 우대' },
+  { value: 'INVESTMENT', label: '미래가치·재건축', desc: '30년+ 재건축·GTX/철도·AI 대형호재·저평가 우대' },
 ]
 
 export const POLICY_OPTIONS = [

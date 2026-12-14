@@ -717,13 +717,14 @@ export default function App() {
             </div>
           </div>
 
-          {/* 목적별 1클릭 맞춤 추천 탭 */}
-          <div className="grid grid-cols-4 gap-1 bg-slate-100 p-1 rounded-xl mb-3 shrink-0">
+          {/* 목적별 1클릭 맞춤 추천 탭 (5대 목적) */}
+          <div className="grid grid-cols-5 gap-1 bg-slate-100 p-1 rounded-xl mb-3 shrink-0">
             {[
               { value: 'RESIDENCE', icon: '🏠', label: '실거주' },
-              { value: 'FAMILY_EDU', icon: '👶', label: '아이·학군' },
+              { value: 'STEP_UP', icon: '🔄', label: '갈아타기' },
+              { value: 'FAMILY_EDU', icon: '👶', label: '학군' },
               { value: 'COMMUTE', icon: '🚇', label: '출퇴근' },
-              { value: 'INVESTMENT', icon: '📈', label: '미래가치' },
+              { value: 'INVESTMENT', icon: '📈', label: '재건축' },
             ].map((tab) => {
               const active = (form.mode || 'RESIDENCE') === tab.value
               return (
