@@ -131,8 +131,9 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
                                         (CASE WHEN c.nearest_subway_dist_m IS NOT NULL AND c.nearest_subway_dist_m <= 400 THEN 10 WHEN c.nearest_subway_dist_m IS NOT NULL AND c.nearest_subway_dist_m <= 650 THEN 5 WHEN c.nearest_subway_dist_m IS NOT NULL AND c.nearest_subway_dist_m > 1200 THEN -14 WHEN c.nearest_subway_dist_m IS NOT NULL AND c.nearest_subway_dist_m > 900 THEN -8 ELSE 0 END) +
                                         (CASE WHEN COALESCE(sl.line_cnt, 0) >= 3 THEN 10 WHEN COALESCE(sl.line_cnt, 0) >= 2 THEN 6 ELSE 0 END)
                                     WHEN 'INVESTMENT' THEN
+                                        (CASE WHEN COALESCE(s.avm_undervalued_pct, 0) >= 8 THEN 10 WHEN COALESCE(s.avm_undervalued_pct, 0) >= 3 THEN 5 WHEN COALESCE(s.avm_undervalued_pct, 0) <= -10 THEN -5 ELSE 0 END) +
                                         (CASE WHEN c.nearest_subway_dist_m IS NOT NULL AND c.nearest_subway_dist_m > 1200 THEN -6 ELSE 0 END) +
-                                        (CASE WHEN c.build_year IS NOT NULL AND c.build_year <= 1996 THEN 9 ELSE 0 END) +
+                                        (CASE WHEN c.build_year IS NOT NULL AND c.build_year <= 1996 THEN 7 ELSE 0 END) +
                                         (CASE WHEN c.build_year IS NOT NULL AND c.build_year <= 1996 AND c.far IS NOT NULL AND c.far <= 200 THEN 4 ELSE 0 END) +
                                         (CASE WHEN cat.dist_m IS NOT NULL AND cat.dist_m <= 1500 THEN 6 ELSE 0 END) +
                                         (CASE WHEN COALESCE(c.ai_catalyst_score, 0) >= 13 THEN 6 ELSE 0 END) +
@@ -226,8 +227,9 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
                                     (CASE WHEN c.nearest_subway_dist_m IS NOT NULL AND c.nearest_subway_dist_m <= 400 THEN 10 WHEN c.nearest_subway_dist_m IS NOT NULL AND c.nearest_subway_dist_m <= 650 THEN 5 WHEN c.nearest_subway_dist_m IS NOT NULL AND c.nearest_subway_dist_m > 1200 THEN -14 WHEN c.nearest_subway_dist_m IS NOT NULL AND c.nearest_subway_dist_m > 900 THEN -8 ELSE 0 END) +
                                     (CASE WHEN COALESCE(sl.line_cnt, 0) >= 3 THEN 10 WHEN COALESCE(sl.line_cnt, 0) >= 2 THEN 6 ELSE 0 END)
                                 WHEN 'INVESTMENT' THEN
+                                    (CASE WHEN COALESCE(s.avm_undervalued_pct, 0) >= 8 THEN 10 WHEN COALESCE(s.avm_undervalued_pct, 0) >= 3 THEN 5 WHEN COALESCE(s.avm_undervalued_pct, 0) <= -10 THEN -5 ELSE 0 END) +
                                     (CASE WHEN c.nearest_subway_dist_m IS NOT NULL AND c.nearest_subway_dist_m > 1200 THEN -6 ELSE 0 END) +
-                                    (CASE WHEN c.build_year IS NOT NULL AND c.build_year <= 1996 THEN 9 ELSE 0 END) +
+                                    (CASE WHEN c.build_year IS NOT NULL AND c.build_year <= 1996 THEN 7 ELSE 0 END) +
                                     (CASE WHEN c.build_year IS NOT NULL AND c.build_year <= 1996 AND c.far IS NOT NULL AND c.far <= 200 THEN 4 ELSE 0 END) +
                                     (CASE WHEN cat.dist_m IS NOT NULL AND cat.dist_m <= 1500 THEN 6 ELSE 0 END) +
                                     (CASE WHEN COALESCE(c.ai_catalyst_score, 0) >= 13 THEN 6 ELSE 0 END) +

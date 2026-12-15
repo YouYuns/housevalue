@@ -73,7 +73,7 @@ export const MODE_OPTIONS = [
   { value: 'STEP_UP', label: '갈아타기·환금성', desc: '거래량·1,000세대+ 대단지·전세가율·상급지 국평 우대' },
   { value: 'FAMILY_EDU', label: '아이·학군', desc: '초품아·학원가 밀집·명문학군·안전한 대단지 우대' },
   { value: 'COMMUTE', label: '출퇴근·역세권', desc: '내 직장 최단거리·초역세권·환승·황금노선 우대' },
-  { value: 'INVESTMENT', label: '미래가치·재건축', desc: '30년+ 재건축·GTX/철도·AI 대형호재·저평가 우대' },
+  { value: 'INVESTMENT', label: '미래가치·투자', desc: 'AI 적정가 대비 저평가·전고점 반등·GTX/AI호재·재건축 종합' },
 ]
 
 export const POLICY_OPTIONS = [

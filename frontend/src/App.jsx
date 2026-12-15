@@ -761,7 +761,7 @@ export default function App() {
               { value: 'STEP_UP', icon: '🔄', label: '갈아타기' },
               { value: 'FAMILY_EDU', icon: '👶', label: '학군' },
               { value: 'COMMUTE', icon: '🚇', label: '출퇴근' },
-              { value: 'INVESTMENT', icon: '📈', label: '재건축' },
+              { value: 'INVESTMENT', icon: '📈', label: '미래가치' },
             ].map((tab) => {
               const active = (form.mode || 'RESIDENCE') === tab.value
               return (
