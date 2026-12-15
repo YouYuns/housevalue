@@ -51,6 +51,26 @@ export default function TradeHistoryChart({ data }) {
   const activePt = hoverIdx != null ? coords[hoverIdx] : coords[coords.length - 1]
   const firstYm = points[0]?.ym
   const lastYm = points[points.length - 1]?.ym
+  const totalDeals = points.reduce((acc, p) => acc + p.count, 0)
+
+  if (points.length === 1) {
+    return (
+      <div
+        className="mb-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] space-y-1"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between">
+          <span className="font-extrabold text-slate-700">최근 실거래 이력 (최근 1~5년 · {totalDeals}건)</span>
+          <span className="font-bold text-blue-600">
+            {lastYm} · {formatMoney(points[0].price)}
+          </span>
+        </div>
+        <p className="text-[10px] text-slate-400">
+          해당 평형은 최근 수집 기간 내 1개 월({lastYm}) 거래만 확인되어 2개월 이상 거래 누적 시 추이 그래프가 표시됩니다.
+        </p>
+      </div>
+    )
+  }
 
   return (
     <div
@@ -58,7 +78,9 @@ export default function TradeHistoryChart({ data }) {
       onClick={(e) => e.stopPropagation()}
     >
       <div className="flex items-center justify-between text-[11px]">
-        <span className="font-extrabold text-slate-800">📈 실거래가 추이 ({points.length}개월)</span>
+        <span className="font-extrabold text-slate-800">
+          실거래가 추이 ({firstYm} ~ {lastYm} · {totalDeals}건)
+        </span>
         <span className="font-bold text-blue-600">
           {activePt?.ym} · {formatMoney(activePt?.price)}
         </span>

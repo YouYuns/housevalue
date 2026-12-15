@@ -287,18 +287,30 @@ export default function ComplexCard({
           )}
         </span>
         {isSelected ? (
-          <a
-            href={c.naverSearchUrl}
-            target="_blank"
-            rel="noreferrer"
-            onClick={(e) => e.stopPropagation()}
-            className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-bold flex items-center gap-1 transition"
-          >
-            네이버 부동산 <ExternalLink className="w-3 h-3" />
-          </a>
+          <div className="flex items-center gap-1.5">
+            <a
+              href={c.naverSearchUrl}
+              target="_blank"
+              rel="noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-bold flex items-center gap-1 transition"
+            >
+              네이버 부동산 <ExternalLink className="w-3 h-3" />
+            </a>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation()
+                onSelect()
+              }}
+              className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-[11px] font-bold transition"
+            >
+              접기 ▴
+            </button>
+          </div>
         ) : (
           <span className="text-[11px] font-bold text-blue-600">
-            상세 · 5년 차트 ▾
+            상세 · 시세 차트 ▾
           </span>
         )}
       </div>

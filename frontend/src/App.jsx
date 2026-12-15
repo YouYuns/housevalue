@@ -391,7 +391,7 @@ export default function App() {
   const activeMode = MODE_OPTIONS.find((m) => m.value === form.mode) || MODE_OPTIONS[0]
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F5F7FA] text-slate-900">
+    <div className="min-h-screen md:h-screen md:overflow-hidden flex flex-col bg-[#F5F7FA] text-slate-900">
       <Header
         user={auth.user}
         authLoading={auth.authLoading}
@@ -714,13 +714,13 @@ export default function App() {
         </button>
       </div>
 
-      {/* 메인 콘텐츠 (768px 이상부터 좌측 지도 + 우측 추천 목록 나란히 표시) */}
-      <div className="flex-1 max-w-[1440px] w-full mx-auto p-3 sm:p-4 grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-4">
+      {/* 메인 콘텐츠 (768px 이상: 100vh 고정 앱 셸로 이중 스크롤 제거 / 모바일: 단일 자연 스크롤) */}
+      <div className="flex-1 min-h-0 max-w-[1440px] w-full mx-auto p-3 sm:p-4 grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-4 md:overflow-hidden">
         {/* 좌측: 카카오맵 (전체 높이 활용) */}
         <main
           className={`md:col-span-7 flex flex-col gap-2.5 ${
             mobileTab === 'MAP' ? 'flex' : 'hidden md:flex'
-          } h-[calc(100vh-14rem)] min-h-[460px] md:h-[calc(100vh-12rem)]`}
+          } h-[calc(100vh-13rem)] min-h-[420px] md:h-full md:min-h-0`}
         >
           <div className="flex-1 bg-white rounded-2xl p-1.5 border border-slate-200/80 shadow-sm relative min-h-[360px]">
             {loading && complexes.length === 0 && (
@@ -805,7 +805,7 @@ export default function App() {
         <section
           className={`md:col-span-5 bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 shadow-sm flex-col ${
             mobileTab === 'LIST' ? 'flex' : 'hidden md:flex'
-          } md:h-[calc(100vh-12rem)]`}
+          } md:h-full md:min-h-0 md:overflow-hidden`}
         >
           <div className="flex items-center justify-between mb-2 shrink-0">
             <div>
@@ -952,8 +952,7 @@ export default function App() {
                   workplaceQuery={form.workplaceQuery}
                   tradeHistory={tradeHistoryMap[itemKey]}
                   onSelect={() => {
-                    setSelectedId(itemKey)
-                    setMobileTab('MAP')
+                    setSelectedId((prev) => (prev === itemKey ? null : itemKey))
                   }}
                   publicPrice={publicPriceMap[itemKey]}
                   infra={infraMap[c.complexId]}
