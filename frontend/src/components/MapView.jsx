@@ -76,6 +76,17 @@ function buildPinHtml(c, isSelected, isTop3, areaUnit = 'pyeong') {
   const tailColor = isSelected ? '#2563eb' : '#ffffff'
   const tailBorderColor = isSelected ? '#1d4ed8' : isTop3 ? '#2563eb' : '#94a3b8'
 
+  const avmBadge =
+    c.avmPredictedPriceManwon != null && c.avmPredictedPriceManwon > 0
+      ? (c.avmUndervaluedPct ?? 0) >= 3
+        ? `<div class="px-1.5 py-[1px] text-[9px] font-extrabold text-center ${
+            isSelected ? 'bg-emerald-500 text-white' : 'bg-emerald-50 text-emerald-700 border-t border-emerald-100'
+          }">AI ${c.avmUndervaluedPct.toFixed(1)}% 저평가</div>`
+        : `<div class="px-1.5 py-[1px] text-[9px] font-bold text-center ${
+            isSelected ? 'bg-blue-700/80 text-blue-100' : 'bg-slate-50 text-slate-500 border-t border-slate-100'
+          }">AI 적정 ${formatEok(c.avmPredictedPriceManwon)}</div>`
+      : ''
+
   return `
     <div class="group cursor-pointer select-none transition-transform duration-150 flex flex-col items-center">
       <div class="rounded-lg overflow-hidden shadow-lg border-[1.5px] ${borderColor} transition-transform">
@@ -87,6 +98,7 @@ function buildPinHtml(c, isSelected, isTop3, areaUnit = 'pyeong') {
           <span>${priceText}</span>
           ${areaShort ? `<span class="text-[9px] font-bold opacity-75">${areaShort}</span>` : ''}
         </div>
+        ${avmBadge}
       </div>
       <div style="width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:6px solid ${tailBorderColor};margin-top:-1px;position:relative;">
         <div style="width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid ${tailColor};position:absolute;top:-7px;left:-4px;"></div>

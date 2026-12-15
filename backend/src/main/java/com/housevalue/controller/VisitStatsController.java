@@ -25,18 +25,34 @@ public class VisitStatsController {
     private final JdbcTemplate jdbcTemplate;
     private final ActivityLogService activityLogService;
 
-    /** 오늘 방문자 수 1 증가 후 오늘/누적 방문자 수 반환 (세션당 1회 호출) */
+    /** 오늘 방문자 수 1 증가 후 오늘/누적 방문자 수 반환 (동일 IP 1일 1회 중복 차단) */
     @PostMapping("/stats/visit")
     public Map<String, Long> recordVisit(HttpServletRequest req) {
         LocalDate today = LocalDate.now(KST);
-        jdbcTemplate.update("""
-                INSERT INTO site_visit_stats (visit_date, visit_count)
-                VALUES (?, 1)
-                ON CONFLICT (visit_date)
-                DO UPDATE SET visit_count = site_visit_stats.visit_count + 1
-                """, today);
-        activityLogService.record(req, "VISIT", "집핀 사이트 접속", null, null);
+        String clientIp = extractClientIp(req);
+        int inserted = jdbcTemplate.update("""
+                INSERT INTO site_daily_unique_visitor (visit_date, client_ip)
+                VALUES (?, ?)
+                ON CONFLICT (visit_date, client_ip) DO NOTHING
+                """, today, clientIp);
+        if (inserted > 0) {
+            jdbcTemplate.update("""
+                    INSERT INTO site_visit_stats (visit_date, visit_count)
+                    VALUES (?, 1)
+                    ON CONFLICT (visit_date)
+                    DO UPDATE SET visit_count = site_visit_stats.visit_count + 1
+                    """, today);
+            activityLogService.record(req, "VISIT", "집핀 사이트 접속 (신규 방문)", null, null);
+        }
         return queryCounts(today);
+    }
+
+    private String extractClientIp(HttpServletRequest req) {
+        if (req == null) return "unknown";
+        String xff = req.getHeader("X-Forwarded-For");
+        String raw = (xff != null && !xff.isBlank()) ? xff.split(",")[0].trim() : req.getRemoteAddr();
+        if (raw == null || raw.isBlank()) return "unknown";
+        return raw.length() > 64 ? raw.substring(0, 64) : raw;
     }
 
     /** 오늘/누적 방문자 수 조회 (증가 없음) */

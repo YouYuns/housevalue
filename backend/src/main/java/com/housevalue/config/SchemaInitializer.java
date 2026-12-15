@@ -51,6 +51,15 @@ public class SchemaInitializer {
                 """);
 
         execQuietly("""
+                CREATE TABLE IF NOT EXISTS site_daily_unique_visitor (
+                    visit_date DATE NOT NULL,
+                    client_ip VARCHAR(64) NOT NULL,
+                    created_at TIMESTAMPTZ DEFAULT NOW(),
+                    PRIMARY KEY (visit_date, client_ip)
+                )
+                """);
+
+        execQuietly("""
                 CREATE TABLE IF NOT EXISTS site_activity_log (
                     id BIGSERIAL PRIMARY KEY,
                     event_type VARCHAR(20) NOT NULL,
