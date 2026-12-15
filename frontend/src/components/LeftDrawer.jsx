@@ -3,6 +3,7 @@ import { X, Star, Trash2, Scale, ExternalLink, SlidersHorizontal, RotateCcw } fr
 import {
   REGION_OPTIONS,
   AREA_OPTIONS,
+  getAreaOptionLabel,
   POLICY_OPTIONS,
   MODE_OPTIONS,
   WORKPLACE_OPTIONS,
@@ -53,8 +54,10 @@ export default function LeftDrawer({
   onUpdateField,
   onSelectPolicy,
   onResetProfile,
+  areaBasis = 'supply',
+  onChangeAreaBasis,
   areaUnit = 'pyeong',
-  onToggleAreaUnit,
+  onChangeAreaUnit,
   bookmarks,
   onRemoveBookmark,
   onSelectBookmark,
@@ -294,47 +297,68 @@ export default function LeftDrawer({
 
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-extrabold text-slate-400">면적 기준</span>
-                    {onToggleAreaUnit && (
-                      <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200/80 text-[10px] font-extrabold">
-                        <button
-                          type="button"
-                          onClick={() => areaUnit !== 'pyeong' && onToggleAreaUnit()}
-                          className={`px-2 py-0.5 rounded-md transition ${
-                            areaUnit === 'pyeong'
-                              ? 'bg-blue-600 text-white shadow-sm'
-                              : 'text-slate-500 hover:text-slate-800'
-                          }`}
-                        >
-                          공급평형
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => areaUnit !== 'sqm' && onToggleAreaUnit()}
-                          className={`px-2 py-0.5 rounded-md transition ${
-                            areaUnit === 'sqm'
-                              ? 'bg-blue-600 text-white shadow-sm'
-                              : 'text-slate-500 hover:text-slate-800'
-                          }`}
-                        >
-                          전용㎡
-                        </button>
-                      </div>
-                    )}
+                    <span className="text-[11px] font-extrabold text-slate-400">면적</span>
+                    <div className="flex items-center gap-1.5">
+                      {onChangeAreaBasis && (
+                        <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200/80 text-[10px] font-extrabold">
+                          <button
+                            type="button"
+                            onClick={() => onChangeAreaBasis('supply')}
+                            className={`px-2 py-0.5 rounded-md transition ${
+                              areaBasis === 'supply'
+                                ? 'bg-blue-600 text-white shadow-sm'
+                                : 'text-slate-500 hover:text-slate-800'
+                            }`}
+                          >
+                            공급
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onChangeAreaBasis('exclusive')}
+                            className={`px-2 py-0.5 rounded-md transition ${
+                              areaBasis === 'exclusive'
+                                ? 'bg-blue-600 text-white shadow-sm'
+                                : 'text-slate-500 hover:text-slate-800'
+                            }`}
+                          >
+                            전용
+                          </button>
+                        </div>
+                      )}
+                      {onChangeAreaUnit && (
+                        <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200/80 text-[10px] font-extrabold">
+                          <button
+                            type="button"
+                            onClick={() => onChangeAreaUnit('pyeong')}
+                            className={`px-2 py-0.5 rounded-md transition ${
+                              areaUnit === 'pyeong'
+                                ? 'bg-slate-900 text-white shadow-sm'
+                                : 'text-slate-500 hover:text-slate-800'
+                            }`}
+                          >
+                            평
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onChangeAreaUnit('sqm')}
+                            className={`px-2 py-0.5 rounded-md transition ${
+                              areaUnit === 'sqm'
+                                ? 'bg-slate-900 text-white shadow-sm'
+                                : 'text-slate-500 hover:text-slate-800'
+                            }`}
+                          >
+                            ㎡
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   </div>
                   <p className="text-[10px] text-slate-400 leading-snug">
-                    ※ 국토부 실거래가(전용면적 ㎡) 기준이며, 평형은 평균 전용률(75%) 환산 공급평형입니다.
+                    ※ 공급면적은 국토부 전용면적 기준 평균 전용률(75%) 환산값입니다.
                   </p>
                   <div className="flex flex-wrap gap-1">
                     {AREA_OPTIONS.map((a) => {
-                      const label =
-                        a.value === 'ALL'
-                          ? areaUnit === 'sqm'
-                            ? `${a.sqmLabel} (${a.label})`
-                            : `${a.label} (${a.sqmLabel})`
-                          : areaUnit === 'sqm'
-                            ? `${a.sqmLabel} (${a.label})`
-                            : `${a.label} (${a.sqmLabel})`
+                      const label = getAreaOptionLabel(a, areaBasis, areaUnit)
                       return (
                         <button
                           key={a.value}

@@ -7,6 +7,7 @@ export default function ComplexCard({
   complex: c,
   isSelected,
   onSelect,
+  areaBasis = 'supply',
   areaUnit = 'pyeong',
   isBookmarked = false,
   onToggleBookmark,
@@ -58,7 +59,7 @@ export default function ComplexCard({
             )}
           </div>
           <div className="text-xs text-slate-500 mt-1">
-            {c.umdNm} · <span className="font-semibold text-slate-700">{formatArea(c.areaType, areaUnit)}</span> · {c.buildYear || '-'}년 준공
+            {c.umdNm} · <span className="font-semibold text-slate-700">{formatArea(c.areaType, areaBasis, areaUnit)}</span> · {c.buildYear || '-'}년 준공
           </div>
         </div>
         <div className="text-right shrink-0">

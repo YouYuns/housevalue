@@ -22,6 +22,7 @@ import {
   EXAMPLE_PROMPTS,
   REGION_OPTIONS,
   AREA_OPTIONS,
+  getAreaOptionLabel,
   MODE_OPTIONS,
   formatMoney,
   toPyeongLabel,
@@ -41,6 +42,7 @@ export default function App() {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [drawerTab, setDrawerTab] = useState('FILTER') // 'FILTER' | 'BOOKMARK'
   const [loginPromptOpen, setLoginPromptOpen] = useState(false)
+  const [areaBasis, setAreaBasis] = useState('supply') // 'supply' | 'exclusive'
   const [areaUnit, setAreaUnit] = useState('pyeong') // 'pyeong' | 'sqm'
   const [bookmarks, setBookmarks] = useState([])
   const [mobileTab, setMobileTab] = useState('MAP')
@@ -306,7 +308,8 @@ export default function App() {
   }
 
   const regionLabel = REGION_OPTIONS.find((r) => r.value === form.regionPrefix)?.label || '수도권 전체'
-  const areaLabel = AREA_OPTIONS.find((a) => a.value === form.areaFilter)?.label || '10~30평대'
+  const areaOpt = AREA_OPTIONS.find((a) => a.value === form.areaFilter) || AREA_OPTIONS[0]
+  const areaLabel = getAreaOptionLabel(areaOpt, areaBasis, areaUnit)
   const activeMode = MODE_OPTIONS.find((m) => m.value === form.mode) || MODE_OPTIONS[0]
 
   return (
@@ -335,8 +338,10 @@ export default function App() {
         onUpdateField={updateField}
         onSelectPolicy={selectPolicy}
         onResetProfile={resetProfile}
+        areaBasis={areaBasis}
+        onChangeAreaBasis={setAreaBasis}
         areaUnit={areaUnit}
-        onToggleAreaUnit={() => setAreaUnit((u) => (u === 'pyeong' ? 'sqm' : 'pyeong'))}
+        onChangeAreaUnit={setAreaUnit}
         bookmarks={bookmarks}
         onRemoveBookmark={removeBookmark}
         onSelectBookmark={(b) => {
@@ -625,7 +630,7 @@ export default function App() {
               </div>
             )}
 
-            <MapView complexes={complexes} selectedId={selectedId} onSelect={setSelectedId} areaUnit={areaUnit} />
+            <MapView complexes={complexes} selectedId={selectedId} onSelect={setSelectedId} areaBasis={areaBasis} areaUnit={areaUnit} />
 
             {/* 모바일 하단 선택 단지 미리보기 카드 */}
             {selectedComplex && (
@@ -641,7 +646,7 @@ export default function App() {
                       </span>
                     </div>
                     <div className="text-[11px] text-slate-500 mt-0.5">
-                      {selectedComplex.umdNm} · {toPyeongLabel(selectedComplex.areaType, areaUnit)} · 가치 {selectedComplex.totalScore}점
+                      {selectedComplex.umdNm} · {toPyeongLabel(selectedComplex.areaType, areaBasis, areaUnit)} · 가치 {selectedComplex.totalScore}점
                     </div>
                   </div>
                   <button
@@ -691,14 +696,46 @@ export default function App() {
               </p>
             </div>
             <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setAreaUnit((u) => (u === 'pyeong' ? 'sqm' : 'pyeong'))}
-                className="px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-200 text-[11px] font-bold text-slate-700 hover:text-blue-700 transition"
-                title="공급평형(분양평수) / 전용면적(㎡) 표시 전환"
-              >
-                {areaUnit === 'pyeong' ? '공급평형 ⇄ 전용㎡' : '전용㎡ ⇄ 공급평형'}
-              </button>
+              <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200/80 text-[10px] font-extrabold">
+                <button
+                  type="button"
+                  onClick={() => setAreaBasis('supply')}
+                  className={`px-1.5 py-0.5 rounded-md transition ${
+                    areaBasis === 'supply' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  공급
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAreaBasis('exclusive')}
+                  className={`px-1.5 py-0.5 rounded-md transition ${
+                    areaBasis === 'exclusive' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  전용
+                </button>
+              </div>
+              <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200/80 text-[10px] font-extrabold">
+                <button
+                  type="button"
+                  onClick={() => setAreaUnit('pyeong')}
+                  className={`px-1.5 py-0.5 rounded-md transition ${
+                    areaUnit === 'pyeong' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  평
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAreaUnit('sqm')}
+                  className={`px-1.5 py-0.5 rounded-md transition ${
+                    areaUnit === 'sqm' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  ㎡
+                </button>
+              </div>
               {loading ? (
                 <span className="text-xs font-bold text-blue-600 flex items-center gap-1">
                   <RefreshCw className="w-3 h-3 animate-spin" />
@@ -794,6 +831,7 @@ export default function App() {
                   key={itemKey}
                   complex={c}
                   isSelected={itemKey === selectedId}
+                  areaBasis={areaBasis}
                   areaUnit={areaUnit}
                   isBookmarked={bookmarks.some((b) => `${b.complexId}-${b.areaType}` === itemKey)}
                   onToggleBookmark={toggleBookmark}

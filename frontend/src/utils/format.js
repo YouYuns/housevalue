@@ -40,14 +40,20 @@ export const REGION_OPTIONS = [
 ]
 
 export const AREA_OPTIONS = [
-  { value: 'ALL', label: '공급 10~30평대', sqmLabel: '전용 39~84㎡' },
-  { value: '39', label: '공급 10평대', sqmLabel: '전용 ~44㎡' },
-  { value: '49', label: '공급 20평형', sqmLabel: '전용 49㎡' },
-  { value: '59', label: '공급 24평형', sqmLabel: '전용 59㎡' },
-  { value: '20s', label: '공급 20평대 전체', sqmLabel: '전용 49~59㎡' },
-  { value: '84', label: '공급 30평대', sqmLabel: '전용 74~84㎡' },
-  { value: '101+', label: '공급 40평대+', sqmLabel: '전용 101㎡+' },
+  { value: 'ALL', supplyPy: '공급 10~30평대', supplySqm: '공급 50~115㎡', exclPy: '전용 12~25평', exclSqm: '전용 39~84㎡' },
+  { value: '39', supplyPy: '공급 10평대', supplySqm: '공급 ~59㎡', exclPy: '전용 ~13평', exclSqm: '전용 ~44㎡' },
+  { value: '49', supplyPy: '공급 20평', supplySqm: '공급 65㎡', exclPy: '전용 15평', exclSqm: '전용 49㎡' },
+  { value: '59', supplyPy: '공급 24평', supplySqm: '공급 79㎡', exclPy: '전용 18평', exclSqm: '전용 59㎡' },
+  { value: '20s', supplyPy: '공급 20평대 전체', supplySqm: '공급 65~79㎡', exclPy: '전용 15~18평', exclSqm: '전용 49~59㎡' },
+  { value: '84', supplyPy: '공급 30평대', supplySqm: '공급 99~112㎡', exclPy: '전용 22~25평', exclSqm: '전용 74~84㎡' },
+  { value: '101+', supplyPy: '공급 40평대+', supplySqm: '공급 135㎡+', exclPy: '전용 30평+', exclSqm: '전용 101㎡+' },
 ]
+
+export function getAreaOptionLabel(opt, basis = 'supply', unit = 'pyeong') {
+  if (!opt) return ''
+  if (basis === 'exclusive') return unit === 'sqm' ? opt.exclSqm : opt.exclPy
+  return unit === 'sqm' ? opt.supplySqm : opt.supplyPy
+}
 
 export const WORKPLACE_OPTIONS = [
   { value: '', label: '미지정' },
@@ -89,28 +95,45 @@ export function formatMoney(manwon) {
 
 export function toApproxPyeong(areaType) {
   if (!areaType) return null
-  // 한국 아파트 평균 전용률(~75%) 기준 공급 평형 환산 (예: 41㎡→17평, 44㎡→18평, 49㎡→20평, 59㎡→24평, 84㎡→34평)
-  return Math.max(8, Math.round(areaType * 0.4033))
+  // 한국 아파트 평균 전용률(~75%) 기준 공급 평형 환산 (예: 49㎡→20평, 59㎡→24평, 84㎡→34평)
+  return Math.max(8, Math.round(areaType / 0.75 / 3.3058))
 }
 
-export function formatArea(areaType, unit = 'pyeong') {
+export function toExclusivePyeong(areaType) {
+  if (!areaType) return null
+  return Math.max(5, Math.round(areaType / 3.3058))
+}
+
+export function toSupplySqm(areaType) {
+  if (!areaType) return null
+  return Math.round(areaType / 0.75)
+}
+
+export function formatArea(areaType, basis = 'supply', unit = 'pyeong') {
   if (!areaType) return ''
-  const py = toApproxPyeong(areaType)
-  if (unit === 'sqm') {
-    return `전용 ${areaType}㎡ (공급 ${py}평형)`
+  const supPy = toApproxPyeong(areaType)
+  const supSqm = toSupplySqm(areaType)
+  const excPy = toExclusivePyeong(areaType)
+  if (basis === 'exclusive') {
+    return unit === 'sqm'
+      ? `전용 ${areaType}㎡ (공급 ${supSqm}㎡)`
+      : `전용 ${excPy}평 (공급 ${supPy}평)`
   }
-  return `공급 ${py}평형 (전용 ${areaType}㎡)`
+  return unit === 'sqm'
+    ? `공급 ${supSqm}㎡ (전용 ${areaType}㎡)`
+    : `공급 ${supPy}평 (전용 ${excPy}평)`
 }
 
-export function formatAreaShort(areaType, unit = 'pyeong') {
+export function formatAreaShort(areaType, basis = 'supply', unit = 'pyeong') {
   if (!areaType) return ''
-  const py = toApproxPyeong(areaType)
-  if (unit === 'sqm') return `전용${areaType}㎡`
-  return `공급${py}평`
+  if (basis === 'exclusive') {
+    return unit === 'sqm' ? `전용${areaType}㎡` : `전용${toExclusivePyeong(areaType)}평`
+  }
+  return unit === 'sqm' ? `공급${toSupplySqm(areaType)}㎡` : `공급${toApproxPyeong(areaType)}평`
 }
 
-export function toPyeongLabel(areaType, unit = 'pyeong') {
-  return formatArea(areaType, unit)
+export function toPyeongLabel(areaType, basis = 'supply', unit = 'pyeong') {
+  return formatArea(areaType, basis, unit)
 }
 
 export function toWalkMin(distM) {
