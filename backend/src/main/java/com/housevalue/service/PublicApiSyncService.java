@@ -701,7 +701,7 @@ public class PublicApiSyncService {
             return new SyncResult(0, 0, "건축물대장 API 미설정");
         }
 
-        List<AptComplex> targets = new ArrayList<>(complexRepository.findBySggCdAndFarIsNull(sggCd));
+        List<AptComplex> targets = new java.util.ArrayList<>(complexRepository.findBySggCdAndFarIsNull(sggCd));
         // 세대수(total_households)가 비어있는 단지부터 최우선으로 보강
         targets.sort(java.util.Comparator.comparingInt(c -> c.getTotalHouseholds() == null ? 0 : 1));
         int updated = 0;
