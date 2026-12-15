@@ -311,11 +311,27 @@ public class RecommendationService {
             int rank = rankCounter.getAndIncrement();
             long price = row.getRecentAvgPrice() != null ? row.getRecentAvgPrice() : 0L;
             List<String> catalysts = buildCatalystTags(row, currentYear);
-            List<String> sourcesUsed = buildDataSourcesUsed(row);
+            List<String> sourcesUsed = new ArrayList<>();
+            sourcesUsed.add("국토부 실거래");
+            if (row.getNearestSubwayDistM() != null) sourcesUsed.add("역세권·학군 GIS");
+            if (row.getTotalHouseholds() != null && row.getTotalHouseholds() > 0) sourcesUsed.add("세대수·단지정보");
+            if (row.getRecentJeonseAvg() != null || (row.getTradeCount6m() != null && row.getTradeCount6m() >= 2)) sourcesUsed.add("전세·거래량");
+            if (row.getAcademyCount1km() != null) sourcesUsed.add("카카오 상권·학원가");
+            if (row.getAiCatalystTags() != null && !row.getAiCatalystTags().isBlank()) sourcesUsed.add("AI 실시간 뉴스");
             int confidencePct = (int) Math.round((sourcesUsed.size() / 6.0) * 100.0);
             String briefing = (row.getAiSummary() != null && !row.getAiSummary().isBlank())
                     ? row.getAiSummary()
-                    : aiBriefingService.fallbackBriefing(row);
+                    : aiBriefingService.generateBriefing(
+                            row.getScoreId(), false,
+                            row.getAptName(), row.getUmdNm(), row.getAreaType(),
+                            row.getRecentAvgPrice(),
+                            toDouble(row.getDropRateFromPeak()),
+                            toDouble(row.getJeonseRatio()),
+                            row.getTotalHouseholds(), row.getBuildYear(),
+                            toDouble(row.getParkingPerHousehold()),
+                            row.getNearestSubwayName(), row.getNearestSubwayDistM(),
+                            catalysts
+                    );
             return RankedComplexDto.builder()
                     .rank(rank)
                     .complexId(row.getComplexId())
