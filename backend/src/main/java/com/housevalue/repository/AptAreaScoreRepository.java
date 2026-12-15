@@ -110,24 +110,28 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
                                 (COALESCE(s.score_infra, 0) * CAST(:wInfra AS NUMERIC)) +
                                 (CASE :mode
                                     WHEN 'RESIDENCE' THEN
-                                        (CASE WHEN c.build_year >= 2015 THEN 9 WHEN c.build_year >= 2010 THEN 5 WHEN c.build_year IS NOT NULL AND c.build_year < 1996 THEN -8 ELSE 0 END) +
-                                        (CASE WHEN c.parking_per_household >= 1.2 THEN 5 WHEN c.parking_per_household >= 1.0 THEN 2 WHEN c.parking_per_household IS NOT NULL AND c.parking_per_household < 0.7 THEN -6 ELSE 0 END) +
-                                        (CASE WHEN COALESCE(c.underground_parking_ratio, 0) >= 80 THEN 4 ELSE 0 END) +
-                                        (CASE WHEN c.hall_type LIKE '%복도%' THEN -5 WHEN c.hall_type LIKE '%계단%' THEN 2 ELSE 0 END)
+                                        (CASE WHEN c.nearest_subway_dist_m IS NOT NULL AND c.nearest_subway_dist_m <= 500 THEN 5 WHEN c.nearest_subway_dist_m IS NOT NULL AND c.nearest_subway_dist_m > 1200 THEN -11 WHEN c.nearest_subway_dist_m IS NOT NULL AND c.nearest_subway_dist_m > 900 THEN -6 ELSE 0 END) +
+                                        (CASE WHEN c.build_year >= 2015 THEN 7 WHEN c.build_year >= 2010 THEN 4 WHEN c.build_year IS NOT NULL AND c.build_year < 1996 THEN -5 ELSE 0 END) +
+                                        (CASE WHEN c.parking_per_household >= 1.2 THEN 4 WHEN c.parking_per_household >= 1.0 THEN 2 WHEN c.parking_per_household IS NOT NULL AND c.parking_per_household < 0.7 THEN -4 ELSE 0 END) +
+                                        (CASE WHEN COALESCE(c.underground_parking_ratio, 0) >= 80 THEN 3 ELSE 0 END) +
+                                        (CASE WHEN c.hall_type LIKE '%복도%' THEN -3 WHEN c.hall_type LIKE '%계단%' THEN 2 ELSE 0 END)
                                     WHEN 'STEP_UP' THEN
-                                        (CASE WHEN COALESCE(s.trade_count_6m, 0) >= 10 THEN 10 WHEN COALESCE(s.trade_count_6m, 0) >= 6 THEN 6 WHEN COALESCE(s.trade_count_6m, 0) <= 2 THEN -6 ELSE 0 END) +
+                                        (CASE WHEN c.nearest_subway_dist_m IS NOT NULL AND c.nearest_subway_dist_m <= 500 THEN 5 WHEN c.nearest_subway_dist_m IS NOT NULL AND c.nearest_subway_dist_m > 1200 THEN -9 WHEN c.nearest_subway_dist_m IS NOT NULL AND c.nearest_subway_dist_m > 900 THEN -5 ELSE 0 END) +
+                                        (CASE WHEN COALESCE(s.trade_count_6m, 0) >= 10 THEN 9 WHEN COALESCE(s.trade_count_6m, 0) >= 6 THEN 5 WHEN COALESCE(s.trade_count_6m, 0) <= 2 THEN -5 ELSE 0 END) +
                                         (CASE WHEN COALESCE(c.total_households, 0) >= 1500 THEN 6 WHEN COALESCE(c.total_households, 0) >= 1000 THEN 3 WHEN c.total_households IS NOT NULL AND c.total_households < 300 THEN -5 ELSE 0 END) +
                                         (CASE WHEN COALESCE(s.jeonse_ratio, 0) >= 60 THEN 4 ELSE 0 END) +
                                         (CASE WHEN s.area_type BETWEEN 55 AND 85 THEN 3 ELSE 0 END)
                                     WHEN 'FAMILY_EDU' THEN
+                                        (CASE WHEN c.nearest_subway_dist_m IS NOT NULL AND c.nearest_subway_dist_m > 1200 THEN -7 WHEN c.nearest_subway_dist_m IS NOT NULL AND c.nearest_subway_dist_m > 900 THEN -3 ELSE 0 END) +
                                         (CASE WHEN c.nearest_elem_dist_m IS NOT NULL AND c.nearest_elem_dist_m <= 350 THEN 8 WHEN c.nearest_elem_dist_m IS NOT NULL AND c.nearest_elem_dist_m > 700 THEN -6 ELSE 0 END) +
                                         (CASE WHEN COALESCE(c.academy_count_1km, 0) >= 30 THEN 7 WHEN COALESCE(c.academy_count_1km, 0) >= 15 THEN 4 WHEN c.academy_count_1km IS NOT NULL AND c.academy_count_1km < 5 THEN -4 ELSE 0 END) +
                                         (CASE WHEN COALESCE(c.underground_parking_ratio, 0) >= 80 THEN 4 ELSE 0 END) +
                                         (CASE WHEN COALESCE(c.total_households, 0) >= 1000 THEN 3 ELSE 0 END)
                                     WHEN 'COMMUTE' THEN
-                                        (CASE WHEN c.nearest_subway_dist_m IS NOT NULL AND c.nearest_subway_dist_m <= 400 THEN 8 WHEN c.nearest_subway_dist_m IS NOT NULL AND c.nearest_subway_dist_m <= 650 THEN 4 WHEN c.nearest_subway_dist_m IS NOT NULL AND c.nearest_subway_dist_m > 900 THEN -8 ELSE 0 END) +
+                                        (CASE WHEN c.nearest_subway_dist_m IS NOT NULL AND c.nearest_subway_dist_m <= 400 THEN 10 WHEN c.nearest_subway_dist_m IS NOT NULL AND c.nearest_subway_dist_m <= 650 THEN 5 WHEN c.nearest_subway_dist_m IS NOT NULL AND c.nearest_subway_dist_m > 1200 THEN -14 WHEN c.nearest_subway_dist_m IS NOT NULL AND c.nearest_subway_dist_m > 900 THEN -8 ELSE 0 END) +
                                         (CASE WHEN COALESCE(sl.line_cnt, 0) >= 3 THEN 10 WHEN COALESCE(sl.line_cnt, 0) >= 2 THEN 6 ELSE 0 END)
                                     WHEN 'INVESTMENT' THEN
+                                        (CASE WHEN c.nearest_subway_dist_m IS NOT NULL AND c.nearest_subway_dist_m > 1200 THEN -6 ELSE 0 END) +
                                         (CASE WHEN c.build_year IS NOT NULL AND c.build_year <= 1996 THEN 9 ELSE 0 END) +
                                         (CASE WHEN c.build_year IS NOT NULL AND c.build_year <= 1996 AND c.far IS NOT NULL AND c.far <= 200 THEN 4 ELSE 0 END) +
                                         (CASE WHEN cat.dist_m IS NOT NULL AND cat.dist_m <= 1500 THEN 6 ELSE 0 END) +
@@ -201,24 +205,28 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
                             (COALESCE(s.score_infra, 0) * CAST(:wInfra AS NUMERIC)) +
                             (CASE :mode
                                 WHEN 'RESIDENCE' THEN
-                                    (CASE WHEN c.build_year >= 2015 THEN 9 WHEN c.build_year >= 2010 THEN 5 WHEN c.build_year IS NOT NULL AND c.build_year < 1996 THEN -8 ELSE 0 END) +
-                                    (CASE WHEN c.parking_per_household >= 1.2 THEN 5 WHEN c.parking_per_household >= 1.0 THEN 2 WHEN c.parking_per_household IS NOT NULL AND c.parking_per_household < 0.7 THEN -6 ELSE 0 END) +
-                                    (CASE WHEN COALESCE(c.underground_parking_ratio, 0) >= 80 THEN 4 ELSE 0 END) +
-                                    (CASE WHEN c.hall_type LIKE '%복도%' THEN -5 WHEN c.hall_type LIKE '%계단%' THEN 2 ELSE 0 END)
+                                    (CASE WHEN c.nearest_subway_dist_m IS NOT NULL AND c.nearest_subway_dist_m <= 500 THEN 5 WHEN c.nearest_subway_dist_m IS NOT NULL AND c.nearest_subway_dist_m > 1200 THEN -11 WHEN c.nearest_subway_dist_m IS NOT NULL AND c.nearest_subway_dist_m > 900 THEN -6 ELSE 0 END) +
+                                    (CASE WHEN c.build_year >= 2015 THEN 7 WHEN c.build_year >= 2010 THEN 4 WHEN c.build_year IS NOT NULL AND c.build_year < 1996 THEN -5 ELSE 0 END) +
+                                    (CASE WHEN c.parking_per_household >= 1.2 THEN 4 WHEN c.parking_per_household >= 1.0 THEN 2 WHEN c.parking_per_household IS NOT NULL AND c.parking_per_household < 0.7 THEN -4 ELSE 0 END) +
+                                    (CASE WHEN COALESCE(c.underground_parking_ratio, 0) >= 80 THEN 3 ELSE 0 END) +
+                                    (CASE WHEN c.hall_type LIKE '%복도%' THEN -3 WHEN c.hall_type LIKE '%계단%' THEN 2 ELSE 0 END)
                                 WHEN 'STEP_UP' THEN
-                                    (CASE WHEN COALESCE(s.trade_count_6m, 0) >= 10 THEN 10 WHEN COALESCE(s.trade_count_6m, 0) >= 6 THEN 6 WHEN COALESCE(s.trade_count_6m, 0) <= 2 THEN -6 ELSE 0 END) +
+                                    (CASE WHEN c.nearest_subway_dist_m IS NOT NULL AND c.nearest_subway_dist_m <= 500 THEN 5 WHEN c.nearest_subway_dist_m IS NOT NULL AND c.nearest_subway_dist_m > 1200 THEN -9 WHEN c.nearest_subway_dist_m IS NOT NULL AND c.nearest_subway_dist_m > 900 THEN -5 ELSE 0 END) +
+                                    (CASE WHEN COALESCE(s.trade_count_6m, 0) >= 10 THEN 9 WHEN COALESCE(s.trade_count_6m, 0) >= 6 THEN 5 WHEN COALESCE(s.trade_count_6m, 0) <= 2 THEN -5 ELSE 0 END) +
                                     (CASE WHEN COALESCE(c.total_households, 0) >= 1500 THEN 6 WHEN COALESCE(c.total_households, 0) >= 1000 THEN 3 WHEN c.total_households IS NOT NULL AND c.total_households < 300 THEN -5 ELSE 0 END) +
                                     (CASE WHEN COALESCE(s.jeonse_ratio, 0) >= 60 THEN 4 ELSE 0 END) +
                                     (CASE WHEN s.area_type BETWEEN 55 AND 85 THEN 3 ELSE 0 END)
                                 WHEN 'FAMILY_EDU' THEN
+                                    (CASE WHEN c.nearest_subway_dist_m IS NOT NULL AND c.nearest_subway_dist_m > 1200 THEN -7 WHEN c.nearest_subway_dist_m IS NOT NULL AND c.nearest_subway_dist_m > 900 THEN -3 ELSE 0 END) +
                                     (CASE WHEN c.nearest_elem_dist_m IS NOT NULL AND c.nearest_elem_dist_m <= 350 THEN 8 WHEN c.nearest_elem_dist_m IS NOT NULL AND c.nearest_elem_dist_m > 700 THEN -6 ELSE 0 END) +
                                     (CASE WHEN COALESCE(c.academy_count_1km, 0) >= 30 THEN 7 WHEN COALESCE(c.academy_count_1km, 0) >= 15 THEN 4 WHEN c.academy_count_1km IS NOT NULL AND c.academy_count_1km < 5 THEN -4 ELSE 0 END) +
                                     (CASE WHEN COALESCE(c.underground_parking_ratio, 0) >= 80 THEN 4 ELSE 0 END) +
                                     (CASE WHEN COALESCE(c.total_households, 0) >= 1000 THEN 3 ELSE 0 END)
                                 WHEN 'COMMUTE' THEN
-                                    (CASE WHEN c.nearest_subway_dist_m IS NOT NULL AND c.nearest_subway_dist_m <= 400 THEN 8 WHEN c.nearest_subway_dist_m IS NOT NULL AND c.nearest_subway_dist_m <= 650 THEN 4 WHEN c.nearest_subway_dist_m IS NOT NULL AND c.nearest_subway_dist_m > 900 THEN -8 ELSE 0 END) +
+                                    (CASE WHEN c.nearest_subway_dist_m IS NOT NULL AND c.nearest_subway_dist_m <= 400 THEN 10 WHEN c.nearest_subway_dist_m IS NOT NULL AND c.nearest_subway_dist_m <= 650 THEN 5 WHEN c.nearest_subway_dist_m IS NOT NULL AND c.nearest_subway_dist_m > 1200 THEN -14 WHEN c.nearest_subway_dist_m IS NOT NULL AND c.nearest_subway_dist_m > 900 THEN -8 ELSE 0 END) +
                                     (CASE WHEN COALESCE(sl.line_cnt, 0) >= 3 THEN 10 WHEN COALESCE(sl.line_cnt, 0) >= 2 THEN 6 ELSE 0 END)
                                 WHEN 'INVESTMENT' THEN
+                                    (CASE WHEN c.nearest_subway_dist_m IS NOT NULL AND c.nearest_subway_dist_m > 1200 THEN -6 ELSE 0 END) +
                                     (CASE WHEN c.build_year IS NOT NULL AND c.build_year <= 1996 THEN 9 ELSE 0 END) +
                                     (CASE WHEN c.build_year IS NOT NULL AND c.build_year <= 1996 AND c.far IS NOT NULL AND c.far <= 200 THEN 4 ELSE 0 END) +
                                     (CASE WHEN cat.dist_m IS NOT NULL AND cat.dist_m <= 1500 THEN 6 ELSE 0 END) +
