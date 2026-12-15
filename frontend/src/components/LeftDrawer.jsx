@@ -293,25 +293,45 @@ export default function LeftDrawer({
                 </div>
 
                 <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-extrabold text-slate-400">평형</span>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-extrabold text-slate-400">면적 기준</span>
                     {onToggleAreaUnit && (
-                      <button
-                        type="button"
-                        onClick={onToggleAreaUnit}
-                        className="px-2 py-0.5 rounded-md border border-blue-200 bg-blue-50 text-blue-700 text-[10px] font-extrabold"
-                      >
-                        {areaUnit === 'pyeong' ? '평 ⇄ ㎡' : '㎡ ⇄ 평'}
-                      </button>
+                      <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200/80 text-[10px] font-extrabold">
+                        <button
+                          type="button"
+                          onClick={() => areaUnit !== 'pyeong' && onToggleAreaUnit()}
+                          className={`px-2 py-0.5 rounded-md transition ${
+                            areaUnit === 'pyeong'
+                              ? 'bg-blue-600 text-white shadow-sm'
+                              : 'text-slate-500 hover:text-slate-800'
+                          }`}
+                        >
+                          공급평형
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => areaUnit !== 'sqm' && onToggleAreaUnit()}
+                          className={`px-2 py-0.5 rounded-md transition ${
+                            areaUnit === 'sqm'
+                              ? 'bg-blue-600 text-white shadow-sm'
+                              : 'text-slate-500 hover:text-slate-800'
+                          }`}
+                        >
+                          전용㎡
+                        </button>
+                      </div>
                     )}
                   </div>
+                  <p className="text-[10px] text-slate-400 leading-snug">
+                    ※ 국토부 실거래가(전용면적 ㎡) 기준이며, 평형은 평균 전용률(75%) 환산 공급평형입니다.
+                  </p>
                   <div className="flex flex-wrap gap-1">
                     {AREA_OPTIONS.map((a) => {
                       const label =
                         a.value === 'ALL'
                           ? areaUnit === 'sqm'
-                            ? a.sqmLabel
-                            : a.label
+                            ? `${a.sqmLabel} (${a.label})`
+                            : `${a.label} (${a.sqmLabel})`
                           : areaUnit === 'sqm'
                             ? `${a.sqmLabel} (${a.label})`
                             : `${a.label} (${a.sqmLabel})`

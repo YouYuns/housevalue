@@ -396,7 +396,7 @@ export default function App() {
               <input
                 value={chatInput}
                 onChange={(e) => setChatInput(e.target.value)}
-                placeholder='말로 검색: 예) "현금 3억 3천, 신생아 특례, 서울 20평대"'
+                placeholder='말로 검색: 예) "현금 3억 3천, 신생아 특례, 서울 공급 20평대(전용 59㎡)"'
                 className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-[#F5F7FA] border border-slate-200 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 focus:outline-none text-sm text-slate-900 placeholder:text-slate-400 transition"
               />
               <button
@@ -695,9 +695,9 @@ export default function App() {
                 type="button"
                 onClick={() => setAreaUnit((u) => (u === 'pyeong' ? 'sqm' : 'pyeong'))}
                 className="px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-200 text-[11px] font-bold text-slate-700 hover:text-blue-700 transition"
-                title="평 / ㎡ 단위 전환"
+                title="공급평형(분양평수) / 전용면적(㎡) 표시 전환"
               >
-                {areaUnit === 'pyeong' ? '평 ⇄ ㎡' : '㎡ ⇄ 평'}
+                {areaUnit === 'pyeong' ? '공급평형 ⇄ 전용㎡' : '전용㎡ ⇄ 공급평형'}
               </button>
               {loading ? (
                 <span className="text-xs font-bold text-blue-600 flex items-center gap-1">

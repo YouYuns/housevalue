@@ -40,13 +40,13 @@ export const REGION_OPTIONS = [
 ]
 
 export const AREA_OPTIONS = [
-  { value: 'ALL', label: '10~30평대', sqmLabel: '39~84㎡' },
-  { value: '39', label: '10평대', sqmLabel: '~44㎡' },
-  { value: '49', label: '20평', sqmLabel: '49㎡' },
-  { value: '59', label: '24평', sqmLabel: '59㎡' },
-  { value: '20s', label: '20평대 전체', sqmLabel: '49~59㎡' },
-  { value: '84', label: '30평대', sqmLabel: '74~84㎡' },
-  { value: '101+', label: '40평대+', sqmLabel: '101㎡+' },
+  { value: 'ALL', label: '공급 10~30평대', sqmLabel: '전용 39~84㎡' },
+  { value: '39', label: '공급 10평대', sqmLabel: '전용 ~44㎡' },
+  { value: '49', label: '공급 20평형', sqmLabel: '전용 49㎡' },
+  { value: '59', label: '공급 24평형', sqmLabel: '전용 59㎡' },
+  { value: '20s', label: '공급 20평대 전체', sqmLabel: '전용 49~59㎡' },
+  { value: '84', label: '공급 30평대', sqmLabel: '전용 74~84㎡' },
+  { value: '101+', label: '공급 40평대+', sqmLabel: '전용 101㎡+' },
 ]
 
 export const WORKPLACE_OPTIONS = [
@@ -97,16 +97,16 @@ export function formatArea(areaType, unit = 'pyeong') {
   if (!areaType) return ''
   const py = toApproxPyeong(areaType)
   if (unit === 'sqm') {
-    return `전용 ${areaType}㎡ (약 ${py}평)`
+    return `전용 ${areaType}㎡ (공급 ${py}평형)`
   }
-  return `${py}평형 (전용 ${areaType}㎡)`
+  return `공급 ${py}평형 (전용 ${areaType}㎡)`
 }
 
 export function formatAreaShort(areaType, unit = 'pyeong') {
   if (!areaType) return ''
   const py = toApproxPyeong(areaType)
-  if (unit === 'sqm') return `${areaType}㎡`
-  return `${py}평`
+  if (unit === 'sqm') return `전용${areaType}㎡`
+  return `공급${py}평`
 }
 
 export function toPyeongLabel(areaType, unit = 'pyeong') {
