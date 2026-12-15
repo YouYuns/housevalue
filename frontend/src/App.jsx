@@ -11,6 +11,7 @@ import {
   Share2,
   Search,
   Check,
+  SlidersHorizontal,
 } from 'lucide-react'
 import Header from './components/Header'
 import ComplexCard from './components/ComplexCard'
@@ -61,6 +62,7 @@ export default function App() {
   const [complexSearchResult, setComplexSearchResult] = useState(null) // { query, complexes }
   const [copiedShare, setCopiedShare] = useState(false)
   const [privacyOpen, setPrivacyOpen] = useState(false)
+  const [searchFocused, setSearchFocused] = useState(false)
 
   const [chatInput, setChatInput] = useState('')
   const [lastUserQuery, setLastUserQuery] = useState('')
@@ -467,59 +469,88 @@ export default function App() {
       <section className="bg-white border-b border-slate-200/80">
         <div className="max-w-[1440px] mx-auto px-3 sm:px-4 py-3 space-y-2.5">
           <div className="flex flex-col lg:flex-row lg:items-center gap-2.5">
-            <form
-              onSubmit={(e) => {
-                e.preventDefault()
-                if (searchMode === 'COMPLEX') {
-                  handleComplexSearch()
-                } else {
-                  handleChatSubmit()
-                }
-              }}
-              className="flex-1 flex gap-1.5"
-            >
-              <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200 text-xs font-extrabold shrink-0">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearchMode('AI')
-                    setComplexSearchResult(null)
-                  }}
-                  className={`px-2.5 py-1.5 rounded-lg transition ${
-                    searchMode === 'AI' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  AI 추천
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSearchMode('COMPLEX')}
-                  className={`px-2.5 py-1.5 rounded-lg transition ${
-                    searchMode === 'COMPLEX' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  단지 검색
-                </button>
-              </div>
-              <input
-                value={chatInput}
-                onChange={(e) => setChatInput(e.target.value)}
-                placeholder={
-                  searchMode === 'COMPLEX'
-                    ? '단지명 직접 검색: 예) 마포그랑자이, 올림픽파크포레온, 상계주공6'
-                    : '말로 검색: 예) "현금 3억 3천, 신생아 특례, 서울 공급 20평대(전용 59㎡)"'
-                }
-                className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-[#F5F7FA] border border-slate-200 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 focus:outline-none text-sm text-slate-900 placeholder:text-slate-400 transition"
-              />
-              <button
-                type="submit"
-                disabled={loading}
-                className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold text-sm flex items-center gap-1.5 shadow-sm shrink-0 transition"
+            <div className="flex-1 relative">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  setSearchFocused(false)
+                  if (searchMode === 'COMPLEX') {
+                    handleComplexSearch()
+                  } else {
+                    handleChatSubmit()
+                  }
+                }}
+                className="flex gap-1.5"
               >
-                {searchMode === 'COMPLEX' ? <Search className="w-3.5 h-3.5" /> : <Send className="w-3.5 h-3.5" />}
-                <span>{searchMode === 'COMPLEX' ? '조회' : '찾기'}</span>
-              </button>
-            </form>
+                <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200 text-xs font-extrabold shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchMode('AI')
+                      setComplexSearchResult(null)
+                    }}
+                    className={`px-2.5 py-1.5 rounded-lg transition ${
+                      searchMode === 'AI' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    AI 추천
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchMode('COMPLEX')
+                      setSearchFocused(false)
+                    }}
+                    className={`px-2.5 py-1.5 rounded-lg transition ${
+                      searchMode === 'COMPLEX' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    단지 검색
+                  </button>
+                </div>
+                <input
+                  value={chatInput}
+                  onFocus={() => setSearchFocused(true)}
+                  onBlur={() => setTimeout(() => setSearchFocused(false), 180)}
+                  onChange={(e) => setChatInput(e.target.value)}
+                  placeholder={
+                    searchMode === 'COMPLEX'
+                      ? '단지명 직접 검색: 예) 마포그랑자이, 올림픽파크포레온'
+                      : '말로 검색: 예) "현금 3억 3천, 신생아 특례, 서울 20평대"'
+                  }
+                  className="flex-1 min-w-0 px-3.5 py-2 rounded-xl bg-[#F5F7FA] border border-slate-200 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 focus:outline-none text-sm text-slate-900 placeholder:text-slate-400 transition"
+                />
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold text-sm flex items-center gap-1.5 shadow-sm shrink-0 transition"
+                >
+                  {searchMode === 'COMPLEX' ? <Search className="w-3.5 h-3.5" /> : <Send className="w-3.5 h-3.5" />}
+                  <span>{searchMode === 'COMPLEX' ? '조회' : '찾기'}</span>
+                </button>
+              </form>
+
+              {/* 검색창 포커스 시에만 예시 문장 드롭다운 노출 (평소 화면 깔끔하게 유지) */}
+              {searchFocused && searchMode === 'AI' && !chatInput.trim() && (
+                <div className="absolute left-0 right-0 top-full mt-1.5 z-40 bg-white rounded-xl border border-slate-200 shadow-xl p-2 space-y-1">
+                  <div className="px-2 py-0.5 text-[10px] font-bold text-slate-400">이렇게 물어보세요</div>
+                  {EXAMPLE_PROMPTS.map((p) => (
+                    <button
+                      key={p}
+                      type="button"
+                      onMouseDown={(e) => {
+                        e.preventDefault()
+                        setSearchFocused(false)
+                        handleChatSubmit(p)
+                      }}
+                      className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-blue-50 text-xs text-slate-700 hover:text-blue-700 font-medium transition"
+                    >
+                      “{p}”
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
 
             {budget && (
               <div className="flex items-center justify-between lg:justify-start gap-3 bg-blue-50/90 border border-blue-100 rounded-xl px-3.5 py-2 shrink-0">
@@ -552,17 +583,18 @@ export default function App() {
             )}
           </div>
 
-          {/* 현재 조건 칩 + 예시 검색어 */}
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 text-xs">
+          {/* 컴팩트 현재 조건 바 + 내 조건 입력 CTA */}
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar text-xs">
             <button
               type="button"
               onClick={() => {
                 setDrawerTab('FILTER')
                 setDrawerOpen(true)
               }}
-              className="px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 font-bold whitespace-nowrap shrink-0"
+              className="px-3 py-1 rounded-full bg-blue-600 hover:bg-blue-700 text-white font-extrabold whitespace-nowrap shrink-0 inline-flex items-center gap-1 shadow-sm transition"
             >
-              현금 {formatMoney(form.cashManwon)} · 연봉 {formatMoney(form.annualIncomeManwon)}
+              <SlidersHorizontal className="w-3 h-3" />
+              <span>내 조건 입력</span>
             </button>
             <button
               type="button"
@@ -570,10 +602,22 @@ export default function App() {
                 setDrawerTab('FILTER')
                 setDrawerOpen(true)
               }}
-              className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 font-semibold whitespace-nowrap shrink-0"
+              className="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200/80 text-slate-700 font-semibold whitespace-nowrap shrink-0 transition"
             >
-              {regionLabel} · {areaLabel}
+              현금 {formatMoney(form.cashManwon)} · 연봉 {formatMoney(form.annualIncomeManwon)} · {regionLabel} · {areaLabel}
             </button>
+            {form.workplaceQuery && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDrawerTab('FILTER')
+                  setDrawerOpen(true)
+                }}
+                className="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 font-bold whitespace-nowrap shrink-0"
+              >
+                💼 {form.workplaceQuery}
+              </button>
+            )}
             <button
               type="button"
               onClick={handleShareLink}
@@ -585,30 +629,8 @@ export default function App() {
               title="현재 내 조건 URL 복사해서 공유하기"
             >
               {copiedShare ? <Check className="w-3 h-3" /> : <Share2 className="w-3 h-3" />}
-              <span>{copiedShare ? '링크 복사됨!' : '조건 공유'}</span>
+              <span>{copiedShare ? '링크 복사됨!' : '공유'}</span>
             </button>
-            {form.firstTimeBuyer && (
-              <span className="px-2 py-1 rounded-full bg-emerald-50 text-emerald-700 font-semibold whitespace-nowrap shrink-0">
-                생애최초
-              </span>
-            )}
-            {form.policyLoanEligible && (
-              <span className="px-2 py-1 rounded-full bg-violet-50 text-violet-700 font-semibold whitespace-nowrap shrink-0">
-                정책대출
-              </span>
-            )}
-            {form.workplaceQuery && (
-              <button
-                type="button"
-                onClick={() => {
-                  setDrawerTab('FILTER')
-                  setDrawerOpen(true)
-                }}
-                className="px-2 py-1 rounded-full bg-indigo-50 text-indigo-700 font-bold whitespace-nowrap shrink-0"
-              >
-                💼 직장: {form.workplaceQuery}
-              </button>
-            )}
             <button
               type="button"
               onClick={resetProfile}
@@ -617,21 +639,10 @@ export default function App() {
             >
               <RotateCcw className="w-3.5 h-3.5" />
             </button>
-            <span className="hidden md:inline text-slate-300 mx-1">|</span>
-            {EXAMPLE_PROMPTS.map((p) => (
-              <button
-                key={p}
-                type="button"
-                onClick={() => handleChatSubmit(p)}
-                className="hidden md:inline-block px-2.5 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-600 text-[11px] font-medium whitespace-nowrap shrink-0 transition"
-              >
-                “{p}”
-              </button>
-            ))}
           </div>
 
-          {lastUserQuery ? (
-            <div className="bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-2 space-y-1.5">
+          {lastUserQuery && (
+            <div className="bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-2 space-y-1">
               <div className="flex items-start justify-between gap-2">
                 <div className="text-xs text-slate-800 leading-snug">
                   <span className="inline-block px-1.5 py-0.5 rounded bg-slate-900 text-white text-[10px] font-bold mr-1.5 align-middle">
@@ -665,19 +676,9 @@ export default function App() {
                       ✓ {tag}
                     </span>
                   ))}
-                  <span className="px-2 py-0.5 rounded-full bg-indigo-50 border border-indigo-200/70 text-indigo-700 text-[10px] font-bold">
-                    가중치: {activeMode.label} ({activeMode.desc})
-                  </span>
                 </div>
               )}
             </div>
-          ) : (
-            assistantMsg && (
-              <p className="text-[11px] sm:text-xs text-slate-500 flex items-center gap-1.5 truncate">
-                <Sparkles className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                <span className="truncate">{assistantMsg}</span>
-              </p>
-            )
           )}
 
           {syncStatus?.running && (
@@ -816,46 +817,21 @@ export default function App() {
               </p>
             </div>
             <div className="flex items-center gap-1.5">
-              <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200/80 text-[10px] font-extrabold">
-                <button
-                  type="button"
-                  onClick={() => setAreaBasis('supply')}
-                  className={`px-1.5 py-0.5 rounded-md transition ${
-                    areaBasis === 'supply' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  공급
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAreaBasis('exclusive')}
-                  className={`px-1.5 py-0.5 rounded-md transition ${
-                    areaBasis === 'exclusive' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  전용
-                </button>
-              </div>
-              <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200/80 text-[10px] font-extrabold">
-                <button
-                  type="button"
-                  onClick={() => setAreaUnit('pyeong')}
-                  className={`px-1.5 py-0.5 rounded-md transition ${
-                    areaUnit === 'pyeong' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  평
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAreaUnit('sqm')}
-                  className={`px-1.5 py-0.5 rounded-md transition ${
-                    areaUnit === 'sqm' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  ㎡
-                </button>
-              </div>
+              <select
+                value={`${areaBasis}:${areaUnit}`}
+                onChange={(e) => {
+                  const [b, u] = e.target.value.split(':')
+                  setAreaBasis(b)
+                  setAreaUnit(u)
+                }}
+                aria-label="면적 표시 기준 선택"
+                className="px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:border-blue-300 text-[11px] font-bold text-slate-700 focus:outline-none focus:border-blue-500 cursor-pointer"
+              >
+                <option value="supply:pyeong">공급 · 평</option>
+                <option value="supply:sqm">공급 · ㎡</option>
+                <option value="exclusive:pyeong">전용 · 평</option>
+                <option value="exclusive:sqm">전용 · ㎡</option>
+              </select>
               {loading ? (
                 <span className="text-xs font-bold text-blue-600 flex items-center gap-1">
                   <RefreshCw className="w-3 h-3 animate-spin" />
