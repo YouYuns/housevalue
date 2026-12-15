@@ -272,7 +272,7 @@ public class AutoSyncScheduler {
             var geo = syncService.geocodeMissingComplexes(500);
             totalGeocoded = geo.inserted();
 
-            // 공동주택 기본/상세정보(세대수·주차) + 건축물대장(용적률·건폐율) 균등 보강 (API 버스트 제한 방지)
+            // 1) 공동주택 기본/상세정보(K-APT 세대수·주차·계단식·전기차) 균등 보강 (API 버스트 제한 방지: 1회 최대 50건)
             java.util.List<String> rotatedSggs = new java.util.ArrayList<>(TARGET_SGG_CODES);
             java.util.Collections.shuffle(rotatedSggs);
             int totalMetaAdded = 0;
@@ -281,10 +281,19 @@ public class AutoSyncScheduler {
                 try {
                     var metaRes = syncService.syncAptMetaBySgg(sgg, 6);
                     totalMetaAdded += metaRes.inserted();
-                    syncService.syncBuildingFarBySgg(sgg, 5);
                     Thread.sleep(500);
                 } catch (Exception e) {
-                    log.warn("[AutoSync] 세대수·주차·용적률 보강 실패 sgg={}: {}", sgg, e.getMessage());
+                    log.warn("[AutoSync] K-APT 세대수·주차 보강 실패 sgg={}: {}", sgg, e.getMessage());
+                }
+            }
+
+            // 2) 건축물대장 총괄표제부(용적률·건폐율 + 미수집 세대수·주차대수) 전 48개 구 증분 보강 (일 최대 ~1,200건)
+            for (String sgg : rotatedSggs) {
+                try {
+                    syncService.syncBuildingFarBySgg(sgg, 25);
+                    Thread.sleep(300);
+                } catch (Exception e) {
+                    log.warn("[AutoSync] 건축물대장 용적률·세대수 보강 실패 sgg={}: {}", sgg, e.getMessage());
                 }
             }
 
