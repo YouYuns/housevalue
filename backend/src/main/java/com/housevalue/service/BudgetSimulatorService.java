@@ -105,9 +105,19 @@ public class BudgetSimulatorService {
         LoanPolicy policy = resolvePolicy(req);
         boolean isStandard = "STANDARD_MORTGAGE".equals(policy.getCode());
 
-        double annualRatePct = isStandard
+        // 정책대출 주택가액 상한(예: 신생아 9억, 디딤돌 5~6억)을 보유 현금만으로 초과하면
+        // 정책대출 대상이 아니므로 시중 주담대로 자동 전환해 정확한 금리·한도를 산출
+        boolean autoSwitchedToStandard = false;
+        long initialHouseCap = policy.getMaxHouseManwon();
+        if (!isStandard && initialHouseCap > 0 && projectedCash >= initialHouseCap) {
+            policy = DEFAULT_POLICIES.get("STANDARD_MORTGAGE");
+            isStandard = true;
+            autoSwitchedToStandard = true;
+        }
+
+        double annualRatePct = isStandard && req.getMortgageInterestRate() > 0
                 ? req.getMortgageInterestRate()
-                : Math.min(req.getMortgageInterestRate(), policy.getAnnualRate().doubleValue());
+                : policy.getAnnualRate().doubleValue();
         double annualRate = annualRatePct / 100.0;
         double monthlyRate = annualRate / 12.0;
 
@@ -149,11 +159,14 @@ public class BudgetSimulatorService {
         double monthlyIncome = projectedIncome / 12.0;
         double paymentRatio = monthlyIncome > 0 ? Math.round((monthlyPayment / monthlyIncome) * 1000.0) / 10.0 : 0.0;
 
-        String rule = String.format("%s(연 %.1f%% · %s %d%%)",
-                policy.getName(),
-                annualRatePct,
-                policy.getRatioType(),
-                Math.round(incomeLimitRatio * 100));
+        String rule = autoSwitchedToStandard
+                ? String.format("시중 주담대 자동전환(%d억 초과 · 연 %.1f%% · DSR %d%%)",
+                        initialHouseCap / 10000, annualRatePct, Math.round(incomeLimitRatio * 100))
+                : String.format("%s(연 %.1f%% · %s %d%%)",
+                        policy.getName(),
+                        annualRatePct,
+                        policy.getRatioType(),
+                        Math.round(incomeLimitRatio * 100));
 
         return BudgetSummary.builder()
                 .yearsLater(yearsLater)

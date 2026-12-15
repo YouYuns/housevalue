@@ -113,4 +113,8 @@ export const api = {
   getVisitStats() {
     return requestJson('/api/stats/visit')
   },
+
+  searchComplexes(q) {
+    return requestJson(`/api/complexes/search?q=${encodeURIComponent(q)}`)
+  },
 }

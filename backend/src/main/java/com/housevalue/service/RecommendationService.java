@@ -294,6 +294,77 @@ public class RecommendationService {
                 .build();
     }
 
+    /** 아파트 단지명·동 이름으로 직접 조회 (최대 12개 평형) */
+    public List<RankedComplexDto> searchComplexesByName(String rawQuery) {
+        if (rawQuery == null || rawQuery.isBlank()) return List.of();
+        String cleaned = rawQuery.replaceAll("\\s+", "").trim();
+        if (cleaned.length() < 2) return List.of();
+
+        List<RankedComplexRow> rows = scoreRepository.searchComplexesByKeyword(
+                "%" + cleaned + "%",
+                cleaned + "%",
+                12
+        );
+        int currentYear = Year.now().getValue();
+        AtomicInteger rankCounter = new AtomicInteger(1);
+        return rows.stream().map(row -> {
+            int rank = rankCounter.getAndIncrement();
+            long price = row.getRecentAvgPrice() != null ? row.getRecentAvgPrice() : 0L;
+            List<String> catalysts = buildCatalystTags(row, currentYear);
+            List<String> sourcesUsed = buildDataSourcesUsed(row);
+            int confidencePct = (int) Math.round((sourcesUsed.size() / 6.0) * 100.0);
+            String briefing = (row.getAiSummary() != null && !row.getAiSummary().isBlank())
+                    ? row.getAiSummary()
+                    : aiBriefingService.fallbackBriefing(row);
+            return RankedComplexDto.builder()
+                    .rank(rank)
+                    .complexId(row.getComplexId())
+                    .aptName(row.getAptName())
+                    .sggCd(row.getSggCd())
+                    .umdNm(row.getUmdNm())
+                    .roadAddress(row.getRoadAddress())
+                    .buildYear(row.getBuildYear())
+                    .totalHouseholds(row.getTotalHouseholds())
+                    .parkingPerHousehold(toDouble(row.getParkingPerHousehold()))
+                    .far(toDouble(row.getFar()))
+                    .hallType(row.getHallType())
+                    .undergroundParkingRatio(toDouble(row.getUndergroundParkingRatio()))
+                    .evChargerCount(row.getEvChargerCount())
+                    .nearestSubwayName(row.getNearestSubwayName())
+                    .nearestSubwayDistM(row.getNearestSubwayDistM())
+                    .nearestElemDistM(row.getNearestElemDistM())
+                    .nearestCatalystName(row.getNearestCatalystName())
+                    .nearestCatalystDistM(row.getNearestCatalystDistM())
+                    .catalystTags(catalysts)
+                    .latestDealYm(row.getLatestDealYm())
+                    .areaType(row.getAreaType())
+                    .recentAvgPriceManwon(price)
+                    .projectedPriceManwon(price)
+                    .peakPrice5yManwon(row.getPeakPrice5y())
+                    .dropRateFromPeak(toDouble(row.getDropRateFromPeak()))
+                    .recentJeonseAvgManwon(row.getRecentJeonseAvg())
+                    .jeonseRatio(toDouble(row.getJeonseRatio()))
+                    .tradeCount6m(row.getTradeCount6m())
+                    .scorePrice(toDouble(row.getScorePrice()))
+                    .scoreLocation(toDouble(row.getScoreLocation()))
+                    .scoreProduct(toDouble(row.getScoreProduct()))
+                    .scoreDefense(toDouble(row.getScoreDefense()))
+                    .scoreInfra(toDouble(row.getScoreInfra()))
+                    .totalScore(toDouble(row.getTotalScore()))
+                    .avmPredictedPriceManwon(row.getAvmPredictedPrice())
+                    .avmUndervaluedPct(toDouble(row.getAvmUndervaluedPct()))
+                    .estimatedMonthlyPaymentManwon(0L)
+                    .aiBriefing(briefing)
+                    .aiCatalystSummary(row.getAiCatalystSummary())
+                    .dataConfidencePct(confidencePct)
+                    .dataSourcesUsed(sourcesUsed)
+                    .naverSearchUrl(buildNaverUrl(row.getUmdNm() + " " + row.getAptName()))
+                    .lat(row.getLat())
+                    .lng(row.getLng())
+                    .build();
+        }).toList();
+    }
+
     private List<String> buildCatalystTags(RankedComplexRow row, int currentYear) {
         List<String> tags = new ArrayList<>();
         // 1) 네이버 실시간 뉴스 + Gemini AI가 추출한 지역 대형 개발 호재(바이오시티·아레나·복합개발 등)

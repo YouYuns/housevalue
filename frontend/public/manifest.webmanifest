@@ -1,0 +1,20 @@
+{
+  "name": "집핀 ZIPPIN — 내 돈으로 살 수 있는 최고의 아파트",
+  "short_name": "집핀",
+  "description": "보유 현금·연봉·대출 정책·직장 위치로 수도권 48개 지역 실거래가·AI 적정가 아파트를 찾아주는 맞춤형 부동산 추천 지도",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F5F7FA",
+  "theme_color": "#2563eb",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

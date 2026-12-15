@@ -335,6 +335,104 @@ public interface AptAreaScoreRepository extends JpaRepository<AptAreaScore, Long
     );
 
     /**
+     * 아파트 단지명 또는 법정동 키워드로 직접 검색 (평형별 전체 스코어 + AI 적정가 반환)
+     */
+    @Query(value = """
+            SELECT
+                s.id AS scoreId,
+                c.id AS complexId,
+                c.apt_name AS aptName,
+                c.sgg_cd AS sggCd,
+                c.umd_nm AS umdNm,
+                c.road_address AS roadAddress,
+                c.build_year AS buildYear,
+                c.total_households AS totalHouseholds,
+                c.parking_per_household AS parkingPerHousehold,
+                c.far AS far,
+                c.hall_type AS hallType,
+                c.underground_parking_ratio AS undergroundParkingRatio,
+                c.ev_charger_count AS evChargerCount,
+                c.nearest_subway_name AS nearestSubwayName,
+                c.nearest_subway_dist_m AS nearestSubwayDistM,
+                c.nearest_elem_dist_m AS nearestElemDistM,
+                cat.name AS nearestCatalystName,
+                cat.dist_m AS nearestCatalystDistM,
+                pk.name AS nearestParkName,
+                pk.dist_m AS nearestParkDistM,
+                COALESCE(sl.line_cnt, 0) AS subwayLineCount,
+                c.ai_catalyst_tags AS aiCatalystTags,
+                c.ai_catalyst_summary AS aiCatalystSummary,
+                c.academy_count_1km AS academyCount1km,
+                ld.latest_deal_ym AS latestDealYm,
+                s.area_type AS areaType,
+                s.recent_avg_price AS recentAvgPrice,
+                s.peak_price_5y AS peakPrice5y,
+                s.drop_rate_from_peak AS dropRateFromPeak,
+                s.recent_jeonse_avg AS recentJeonseAvg,
+                s.jeonse_ratio AS jeonseRatio,
+                s.trade_count_6m AS tradeCount6m,
+                s.score_price AS scorePrice,
+                s.score_location AS scoreLocation,
+                s.score_product AS scoreProduct,
+                s.score_defense AS scoreDefense,
+                s.score_infra AS scoreInfra,
+                ROUND(LEAST(100, GREATEST(0,
+                    COALESCE(s.score_price, 0) * 0.10 +
+                    COALESCE(s.score_location, 0) * 0.30 +
+                    COALESCE(s.score_product, 0) * 0.32 +
+                    COALESCE(s.score_defense, 0) * 0.08 +
+                    COALESCE(s.score_infra, 0) * 0.20
+                )), 1) AS totalScore,
+                s.avm_predicted_price AS avmPredictedPrice,
+                s.avm_undervalued_pct AS avmUndervaluedPct,
+                s.ai_summary AS aiSummary,
+                NULL::INTEGER AS workDistM,
+                ST_Y(c.location) AS lat,
+                ST_X(c.location) AS lng
+            FROM apt_area_score s
+            JOIN apt_complex c ON c.id = s.complex_id
+            LEFT JOIN LATERAL (
+                SELECT p.name, CAST(ROUND(CAST(ST_Distance(CAST(c.location AS geography), CAST(p.location AS geography)) AS NUMERIC)) AS INTEGER) AS dist_m
+                FROM poi_place p
+                WHERE p.category = 'FUTURE_RAIL' AND c.location IS NOT NULL
+                ORDER BY c.location <-> p.location
+                LIMIT 1
+            ) cat ON TRUE
+            LEFT JOIN LATERAL (
+                SELECT p.name, CAST(ROUND(CAST(ST_Distance(CAST(c.location AS geography), CAST(p.location AS geography)) AS NUMERIC)) AS INTEGER) AS dist_m
+                FROM poi_place p
+                WHERE p.category = 'PARK' AND c.location IS NOT NULL
+                ORDER BY c.location <-> p.location
+                LIMIT 1
+            ) pk ON TRUE
+            LEFT JOIN LATERAL (
+                SELECT CAST(COUNT(DISTINCT p.sub_info) AS INTEGER) AS line_cnt
+                FROM poi_place p
+                WHERE p.category = 'SUBWAY' AND c.location IS NOT NULL
+                  AND ST_DWithin(c.location, p.location, 0.010)
+                  AND ST_DWithin(CAST(c.location AS geography), CAST(p.location AS geography), 800)
+            ) sl ON TRUE
+            LEFT JOIN LATERAL (
+                SELECT TO_CHAR(MAX(t.deal_date), 'YY.MM') AS latest_deal_ym
+                FROM apt_trade_history t
+                WHERE t.complex_id = c.id AND t.area_type = s.area_type AND COALESCE(t.is_canceled, FALSE) = FALSE
+            ) ld ON TRUE
+            WHERE REPLACE(c.apt_name, ' ', '') ILIKE :q
+               OR REPLACE(c.umd_nm || c.apt_name, ' ', '') ILIKE :q
+            ORDER BY
+                CASE WHEN REPLACE(c.apt_name, ' ', '') ILIKE :exactPrefix THEN 0 ELSE 1 END,
+                COALESCE(c.total_households, 0) DESC,
+                s.trade_count_6m DESC,
+                s.area_type ASC
+            LIMIT :limit
+            """, nativeQuery = true)
+    List<RankedComplexRow> searchComplexesByKeyword(
+            @Param("q") String q,
+            @Param("exactPrefix") String exactPrefix,
+            @Param("limit") int limit
+    );
+
+    /**
      * 5대 종합 가치 + 호재(GTX/철도예정역 · 재건축/1기신도시 · 초품아/학군 · 핵심업무지구 접근성) 스코어 재계산
      */
     @Modifying

@@ -42,6 +42,14 @@ public class RecommendationController {
         return budgetSimulatorService.listPolicies();
     }
 
+    /** 아파트 단지명 직접 검색 (예: GET /api/complexes/search?q=마포그랑자이) */
+    @GetMapping("/complexes/search")
+    public Map<String, Object> searchComplexes(@RequestParam String q, HttpServletRequest httpReq) {
+        List<SimulateResponse.RankedComplexDto> results = recommendationService.searchComplexesByName(q);
+        activityLogService.record(httpReq, "COMPLEX_SEARCH", "단지명 직접 검색", q, results.size());
+        return Map.of("query", q, "count", results.size(), "complexes", results);
+    }
+
     @PostMapping("/simulate")
     public SimulateResponse simulate(@Valid @RequestBody SimulateRequest request, HttpServletRequest httpReq) {
         SimulateResponse res = recommendationService.simulate(request);

@@ -8,6 +8,9 @@ import {
   List,
   RefreshCw,
   X,
+  Share2,
+  Search,
+  Check,
 } from 'lucide-react'
 import Header from './components/Header'
 import ComplexCard from './components/ComplexCard'
@@ -28,10 +31,36 @@ import {
   toPyeongLabel,
 } from './utils/format'
 
+function parseFormFromUrl() {
+  try {
+    const sp = new URLSearchParams(window.location.search)
+    if (!sp.has('cash') && !sp.has('mode') && !sp.has('region')) return null
+    const next = { ...DEFAULT_FORM }
+    if (sp.has('cash')) next.cashManwon = Math.max(0, Number(sp.get('cash')) || DEFAULT_FORM.cashManwon)
+    if (sp.has('income')) next.annualIncomeManwon = Math.max(0, Number(sp.get('income')) || DEFAULT_FORM.annualIncomeManwon)
+    if (sp.has('policy')) {
+      next.loanPolicyCode = sp.get('policy')
+      next.policyLoanEligible = next.loanPolicyCode !== 'STANDARD_MORTGAGE'
+    }
+    if (sp.has('region')) next.regionPrefix = sp.get('region') || ''
+    if (sp.has('area')) next.areaFilter = sp.get('area') || 'ALL'
+    if (sp.has('mode')) next.mode = sp.get('mode') || 'RESIDENCE'
+    if (sp.has('hh')) next.minHouseholds = Math.max(0, Number(sp.get('hh')) || 0)
+    if (sp.has('work')) next.workplaceQuery = sp.get('work') || ''
+    return next
+  } catch {
+    return null
+  }
+}
+
 export default function App() {
-  // 비로그인 신규 접속 시 항상 기본값(현재 기준)으로 시작, 로그인 시에만 DB 프로필 복원
-  const [form, setForm] = useState(DEFAULT_FORM)
-  const [hasCustomized, setHasCustomized] = useState(false)
+  // 비로그인 신규 접속 시 항상 기본값(또는 공유 URL 조건)으로 시작, 로그인 시에만 DB 프로필 복원
+  const [form, setForm] = useState(() => parseFormFromUrl() || DEFAULT_FORM)
+  const [hasCustomized, setHasCustomized] = useState(() => Boolean(parseFormFromUrl()))
+  const [searchMode, setSearchMode] = useState('AI') // 'AI' | 'COMPLEX'
+  const [complexSearchResult, setComplexSearchResult] = useState(null) // { query, complexes }
+  const [copiedShare, setCopiedShare] = useState(false)
+  const [privacyOpen, setPrivacyOpen] = useState(false)
 
   const [chatInput, setChatInput] = useState('')
   const [lastUserQuery, setLastUserQuery] = useState('')
@@ -213,7 +242,7 @@ export default function App() {
   }, [])
 
   const budget = result?.budget
-  const complexes = result?.topComplexes || []
+  const complexes = complexSearchResult ? complexSearchResult.complexes : (result?.topComplexes || [])
   const selectedComplex =
     complexes.find((c) => `${c.complexId}-${c.areaType}` === selectedId) || null
 
@@ -254,9 +283,53 @@ export default function App() {
     }
   }, [selectedComplex, publicPriceMap, tradeHistoryMap, infraMap, newsMap])
 
+  const handleComplexSearch = async (textOverride) => {
+    const q = (textOverride ?? chatInput).trim()
+    if (q.length < 2) {
+      setError('단지명을 2글자 이상 입력해 주세요. (예: 마포그랑자이, 상계주공6)')
+      return
+    }
+    setLoading(true)
+    setError(null)
+    try {
+      const data = await api.searchComplexes(q)
+      setComplexSearchResult({ query: q, complexes: data.complexes || [] })
+      setSelectedId(null)
+      if ((data.complexes || []).length === 0) {
+        setAssistantMsg(`"${q}"에 해당하는 단지를 찾지 못했어요. 다른 이름으로 검색해 보세요.`)
+      } else {
+        setAssistantMsg(`"${q}" 단지 검색 결과 ${data.complexes.length}개 평형을 찾았어요.`)
+      }
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleShareLink = async () => {
+    try {
+      const params = new URLSearchParams()
+      params.set('cash', String(form.cashManwon))
+      params.set('income', String(form.annualIncomeManwon))
+      params.set('policy', form.loanPolicyCode || 'STANDARD_MORTGAGE')
+      if (form.regionPrefix) params.set('region', form.regionPrefix)
+      if (form.areaFilter && form.areaFilter !== 'ALL') params.set('area', form.areaFilter)
+      if (form.mode && form.mode !== 'RESIDENCE') params.set('mode', form.mode)
+      if (form.minHouseholds) params.set('hh', String(form.minHouseholds))
+      if (form.workplaceQuery) params.set('work', form.workplaceQuery)
+      const shareUrl = `${window.location.origin}${window.location.pathname}?${params.toString()}`
+      await navigator.clipboard.writeText(shareUrl)
+      setCopiedShare(true)
+      setTimeout(() => setCopiedShare(false), 2200)
+    } catch {}
+  }
+
   const handleChatSubmit = async (textOverride) => {
     const text = (textOverride ?? chatInput).trim()
     if (!text) return
+    setComplexSearchResult(null)
+    setHasCustomized(true)
     setLoading(true)
     setError(null)
     setLastUserQuery(text)
@@ -284,6 +357,7 @@ export default function App() {
   }
 
   const updateField = (key, value) => {
+    setComplexSearchResult(null)
     setHasCustomized(true)
     setForm((prev) => ({ ...prev, [key]: value }))
     if (['regionPrefix', 'areaFilter', 'mode', 'workplaceQuery', 'minHouseholds'].includes(key)) {
@@ -291,6 +365,7 @@ export default function App() {
     }
   }
   const selectPolicy = (code) => {
+    setComplexSearchResult(null)
     setHasCustomized(true)
     setForm((prev) => ({
       ...prev,
@@ -299,6 +374,7 @@ export default function App() {
     }))
   }
   const resetProfile = () => {
+    setComplexSearchResult(null)
     setHasCustomized(false)
     setForm(DEFAULT_FORM)
     setSelectedId(null)
@@ -394,14 +470,45 @@ export default function App() {
             <form
               onSubmit={(e) => {
                 e.preventDefault()
-                handleChatSubmit()
+                if (searchMode === 'COMPLEX') {
+                  handleComplexSearch()
+                } else {
+                  handleChatSubmit()
+                }
               }}
               className="flex-1 flex gap-1.5"
             >
+              <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200 text-xs font-extrabold shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchMode('AI')
+                    setComplexSearchResult(null)
+                  }}
+                  className={`px-2.5 py-1.5 rounded-lg transition ${
+                    searchMode === 'AI' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  AI 추천
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSearchMode('COMPLEX')}
+                  className={`px-2.5 py-1.5 rounded-lg transition ${
+                    searchMode === 'COMPLEX' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  단지 검색
+                </button>
+              </div>
               <input
                 value={chatInput}
                 onChange={(e) => setChatInput(e.target.value)}
-                placeholder='말로 검색: 예) "현금 3억 3천, 신생아 특례, 서울 공급 20평대(전용 59㎡)"'
+                placeholder={
+                  searchMode === 'COMPLEX'
+                    ? '단지명 직접 검색: 예) 마포그랑자이, 올림픽파크포레온, 상계주공6'
+                    : '말로 검색: 예) "현금 3억 3천, 신생아 특례, 서울 공급 20평대(전용 59㎡)"'
+                }
                 className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-[#F5F7FA] border border-slate-200 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 focus:outline-none text-sm text-slate-900 placeholder:text-slate-400 transition"
               />
               <button
@@ -409,8 +516,8 @@ export default function App() {
                 disabled={loading}
                 className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold text-sm flex items-center gap-1.5 shadow-sm shrink-0 transition"
               >
-                <Send className="w-3.5 h-3.5" />
-                <span>찾기</span>
+                {searchMode === 'COMPLEX' ? <Search className="w-3.5 h-3.5" /> : <Send className="w-3.5 h-3.5" />}
+                <span>{searchMode === 'COMPLEX' ? '조회' : '찾기'}</span>
               </button>
             </form>
 
@@ -466,6 +573,19 @@ export default function App() {
               className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 font-semibold whitespace-nowrap shrink-0"
             >
               {regionLabel} · {areaLabel}
+            </button>
+            <button
+              type="button"
+              onClick={handleShareLink}
+              className={`px-2.5 py-1 rounded-full border font-bold whitespace-nowrap shrink-0 inline-flex items-center gap-1 transition ${
+                copiedShare
+                  ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
+                  : 'bg-white border-slate-200 text-slate-600 hover:border-blue-300 hover:text-blue-600'
+              }`}
+              title="현재 내 조건 URL 복사해서 공유하기"
+            >
+              {copiedShare ? <Check className="w-3 h-3" /> : <Share2 className="w-3 h-3" />}
+              <span>{copiedShare ? '링크 복사됨!' : '조건 공유'}</span>
             </button>
             {form.firstTimeBuyer && (
               <span className="px-2 py-1 rounded-full bg-emerald-50 text-emerald-700 font-semibold whitespace-nowrap shrink-0">
@@ -824,6 +944,24 @@ export default function App() {
               </div>
             )}
 
+            {complexSearchResult && (
+              <div className="mb-2.5 px-3 py-2 rounded-xl bg-indigo-50 border border-indigo-200 flex items-center justify-between gap-2 text-xs">
+                <span className="font-bold text-indigo-800 truncate">
+                  🔍 “{complexSearchResult.query}” 단지 검색 결과 ({complexSearchResult.complexes.length}건)
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setComplexSearchResult(null)
+                    setSearchMode('AI')
+                  }}
+                  className="px-2 py-0.5 rounded-lg bg-white border border-indigo-200 text-indigo-700 font-bold text-[11px] hover:bg-indigo-100 shrink-0"
+                >
+                  추천으로 돌아가기
+                </button>
+              </div>
+            )}
+
             {complexes.map((c) => {
               const itemKey = `${c.complexId}-${c.areaType}`
               return (
@@ -850,6 +988,63 @@ export default function App() {
           </div>
         </section>
       </div>
+
+      {/* 법적 면책 고지 및 개인정보처리방침 푸터 */}
+      <footer className="bg-white border-t border-slate-200/80 py-3 px-4 text-[11px] text-slate-400">
+        <div className="max-w-[1440px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-1.5 text-center sm:text-left">
+          <p>
+            본 서비스의 실거래가·AI 적정가·가치 점수는 국토교통부·공공데이터 기반 참고 정보이며, 최종 매수 및 투자 판단의 책임은 이용자 본인에게 있습니다.
+          </p>
+          <div className="flex items-center gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => setPrivacyOpen(true)}
+              className="font-semibold text-slate-500 hover:text-blue-600 underline underline-offset-2"
+            >
+              개인정보처리방침
+            </button>
+            <span>© 2026 집핀 ZIPPIN</span>
+          </div>
+        </div>
+      </footer>
+
+      {/* 개인정보처리방침 모달 */}
+      {privacyOpen && (
+        <div
+          onClick={() => setPrivacyOpen(false)}
+          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-2xl max-w-md w-full max-h-[80vh] overflow-y-auto p-5 shadow-2xl border border-slate-200 space-y-3 text-xs text-slate-600 leading-relaxed"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <h3 className="text-sm font-extrabold text-slate-900">집핀(ZIPPIN) 개인정보처리방침</h3>
+              <button
+                type="button"
+                onClick={() => setPrivacyOpen(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-700"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="space-y-2">
+              <p><b>1. 수집하는 정보</b>: 카카오 로그인 이용 시 닉네임·프로필 이미지 및 사용자가 직접 저장한 예산 조건·찜 목록을 수집합니다. 비로그인 이용자는 개인식별정보를 수집하지 않으며, 서비스 품질 개선을 위해 마스킹된 접속 IP 및 검색 조건 로그만 익명으로 기록됩니다.</p>
+              <p><b>2. 이용 목적</b>: 맞춤형 아파트 추천, 찜 목록 동기화, 부정 접속 방지 및 통계 분석에만 사용됩니다.</p>
+              <p><b>3. 보관 및 파기</b>: 회원 탈퇴 또는 삭제 요청 시 저장된 프로필과 찜 목록은 즉시 파기됩니다.</p>
+              <p><b>4. 제3자 제공</b>: 이용자의 동의 없이 개인정보를 외부에 판매하거나 제공하지 않습니다.</p>
+              <p><b>5. 면책 고지</b>: 제공되는 모든 부동산 시세·대출 한도·AI 적정가 분석은 참고용이며, 실제 계약 및 대출 실행 전 반드시 해당 금융기관·등기부등본을 직접 확인하시기 바랍니다.</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPrivacyOpen(false)}
+              className="w-full py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs"
+            >
+              확인
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
